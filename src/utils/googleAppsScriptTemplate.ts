@@ -1,0 +1,185 @@
+export const GOOGLE_SHEET_ID = '1L9Hai56JUptKQ4ucCEIZ3suoPLDkeE8z97XqoXDf8cY';
+
+export const GOOGLE_APPS_SCRIPT_CODE = `// SOIE Fit Consultation — Google Apps Script (Sheet ID + Product Category Column + PDF Email)
+// 1. Open Extensions -> Apps Script in your Google Sheet (or https://script.google.com/)
+// 2. Paste this entire code & Save
+// 3. (Optional) Click Run -> setupSheet once to create the column headers automatically
+// 4. Click Deploy -> New deployment -> Web app (Execute as: Me, Who has access: Anyone)
+
+var SPREADSHEET_ID = '1L9Hai56JUptKQ4ucCEIZ3suoPLDkeE8z97XqoXDf8cY';
+
+var SHEET_HEADERS = [
+  'Timestamp',
+  'Submission ID',
+  'Full Name',
+  'Contact Number',
+  'Email ID',
+  'Product Category',
+  'Current Size',
+  'Brands You Use',
+  'Style Number',
+  'Product Type',
+  'Extra Details',
+  'Preference',
+  'Measurement (cm)',
+  'Recommended SOIE Size',
+  'Sample Interested'
+];
+
+function getTargetSheet() {
+  var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  var sheet = ss.getSheets()[0];
+  if (!sheet) {
+    sheet = ss.insertSheet('Consultations');
+  }
+  return sheet;
+}
+
+function ensureHeaders(sheet, headers) {
+  if (!sheet) sheet = getTargetSheet();
+  if (!headers || !headers.length) headers = SHEET_HEADERS;
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(headers);
+    sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
+  }
+}
+
+// Safe helper if you click Run inside Apps Script editor
+function setupSheet() {
+  var sheet = getTargetSheet();
+  ensureHeaders(sheet, SHEET_HEADERS);
+  Logger.log('SOIE Sheet headers verified on sheet: ' + sheet.getName());
+}
+
+function doGet() {
+  return ContentService.createTextOutput(
+    JSON.stringify({ ok: true, status: 'SOIE Fit Consultation Webhook Active' })
+  ).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  try {
+    if (!e || !e.postData || !e.postData.contents) {
+      return ContentService.createTextOutput(
+        JSON.stringify({ ok: false, error: 'Empty POST body (send JSON from the SOIE app).' })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    var data = JSON.parse(e.postData.contents);
+    if (data.ping) {
+      return ContentService.createTextOutput(JSON.stringify({ ok: true, pong: true }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    var sheet = getTargetSheet();
+    ensureHeaders(sheet, SHEET_HEADERS);
+
+    var ts = data.timestampIST || new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+    var subId = data.id || '';
+    var client = data.client || {};
+    var sampleList = Array.isArray(data.sampleInterests) ? data.sampleInterests : [];
+
+    if (data.bra) {
+      var braExtra = [
+        data.bra.padding ? 'Padding: ' + data.bra.padding : '',
+        data.bra.wire ? 'Wire: ' + data.bra.wire : ''
+      ].filter(Boolean).join(' | ');
+      var braMeasure = 'Underbust: ' + (data.bra.underbustRange || '') + ' cm | Overbust: ' + (data.bra.overbustRange || '') + ' cm';
+      sheet.appendRow([
+        ts, subId, client.fullName || '', client.contactNumber || '', client.email || '',
+        'Bra', data.bra.currentSize || '', data.bra.brandsUsed || '', data.bra.styleNumber || '',
+        (data.bra.braTypes || []).join(', '), braExtra, data.bra.preference || '',
+        braMeasure, data.bra.recommendedSize || '',
+        sampleList.indexOf('Bra Sample') !== -1 ? 'Yes' : 'No'
+      ]);
+    }
+
+    if (data.panty) {
+      sheet.appendRow([
+        ts, subId, client.fullName || '', client.contactNumber || '', client.email || '',
+        'Panty', data.panty.currentSize || '', data.panty.brandsUsed || '', data.panty.styleNumber || '',
+        (data.panty.pantyTypes || []).join(', '),
+        (data.panty.rises || []).length ? 'Rise: ' + data.panty.rises.join(', ') : '',
+        data.panty.preference || '', 'Hip: ' + (data.panty.hipRange || '') + ' cm',
+        data.panty.recommendedSize || '',
+        sampleList.indexOf('Panty Sample') !== -1 ? 'Yes' : 'No'
+      ]);
+    }
+
+    if (data.shapewear) {
+      sheet.appendRow([
+        ts, subId, client.fullName || '', client.contactNumber || '', client.email || '',
+        'Shapewear', data.shapewear.currentSize || '', data.shapewear.brandsUsed || '', data.shapewear.styleNumber || '',
+        (data.shapewear.shapewearTypes || []).join(', '), '', data.shapewear.preference || '',
+        'Hip: ' + (data.shapewear.hipRange || '') + ' cm', data.shapewear.recommendedSize || '',
+        sampleList.indexOf('Shapewear Sample') !== -1 ? 'Yes' : 'No'
+      ]);
+    }
+
+    if (data.swimwear) {
+      sheet.appendRow([
+        ts, subId, client.fullName || '', client.contactNumber || '', client.email || '',
+        'Swimwear', data.swimwear.currentSize || '', data.swimwear.brandsUsed || '', data.swimwear.styleNumber || '',
+        (data.swimwear.swimwearTypes || []).join(', '), '', data.swimwear.preference || '',
+        'Body: ' + (data.swimwear.measurementRange || '') + ' cm', data.swimwear.recommendedSize || '',
+        sampleList.indexOf('Swimwear Sample') !== -1 ? 'Yes' : 'No'
+      ]);
+    }
+
+    if (data.activewear) {
+      sheet.appendRow([
+        ts, subId, client.fullName || '', client.contactNumber || '', client.email || '',
+        'Activewear', data.activewear.currentSize || '', data.activewear.brandsUsed || '', data.activewear.styleNumber || '',
+        (data.activewear.activewearTypes || []).join(', '), '', data.activewear.preference || '',
+        'Body: ' + (data.activewear.measurementRange || '') + ' cm', data.activewear.recommendedSize || '',
+        sampleList.indexOf('Activewear Sample') !== -1 ? 'Yes' : 'No'
+      ]);
+    }
+
+    if (data.cycling) {
+      sheet.appendRow([
+        ts, subId, client.fullName || '', client.contactNumber || '', client.email || '',
+        'Cycling', data.cycling.currentSize || '', data.cycling.brandsUsed || '', data.cycling.styleNumber || '',
+        (data.cycling.cyclingTypes || []).join(', '), '', data.cycling.preference || '',
+        'Body: ' + (data.cycling.measurementRange || '') + ' cm', data.cycling.recommendedSize || '',
+        sampleList.indexOf('Cycling Sample') !== -1 ? 'Yes' : 'No'
+      ]);
+    }
+
+    // Send PDF Copy via Email to the customer
+    if (client.email && data.pdfBase64) {
+      var decoded = Utilities.base64Decode(data.pdfBase64);
+      var pdfBlob = Utilities.newBlob(decoded, 'application/pdf', data.pdfFilename || 'SOIE-Fit-Consultation.pdf');
+      var subject = 'Your SOIE Fit Consultation Summary (' + (data.selectedProducts || []).join(' · ') + ')';
+      var lines = [
+        'Dear ' + (client.fullName || 'Valued Client') + ',',
+        '',
+        'Thank you for completing your SOIE Fit Consultation.',
+        'Please find attached your personalized SOIE Size Consultation PDF copy.',
+        '',
+        'Recorded on: ' + ts
+      ];
+      if (data.bra) lines.push('Bra Recommended Size: ' + data.bra.recommendedSize);
+      if (data.panty) lines.push('Panty Recommended Size: ' + data.panty.recommendedSize);
+      if (data.shapewear) lines.push('Shapewear Recommended Size: ' + data.shapewear.recommendedSize);
+      if (data.swimwear) lines.push('Swimwear Recommended Size: ' + data.swimwear.recommendedSize);
+      if (data.activewear) lines.push('Activewear Recommended Size: ' + data.activewear.recommendedSize);
+      if (data.cycling) lines.push('Cycling Recommended Size: ' + data.cycling.recommendedSize);
+      lines.push('', 'Warm regards,', 'SOIE Fit Consultation Team');
+
+      MailApp.sendEmail({
+        to: client.email,
+        subject: subject,
+        body: lines.join('\\n'),
+        attachments: [pdfBlob]
+      });
+    }
+
+    return ContentService.createTextOutput(JSON.stringify({ ok: true }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: String(err) }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+`;

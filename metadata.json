@@ -1,0 +1,6 @@
+{
+  "name": "SOIE Fit Consultation Form",
+  "description": "Experience precision intimate wear sizing tailored by SOIE with guided measurements, instant PDF consultation copies, and Google Sheets integration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
