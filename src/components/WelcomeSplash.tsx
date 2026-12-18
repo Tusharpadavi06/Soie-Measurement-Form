@@ -14,9 +14,10 @@ export function WelcomeSplash({ onGetStarted }: WelcomeSplashProps) {
     <div className="min-h-screen bg-[#efa4a9]/35 flex flex-col justify-between overflow-y-auto no-scrollbar">
       {/* Top Centered Tagline matching reference mood */}
       <header className="pt-6 pb-3 px-4 text-center">
-        <h1 className="font-editorial text-3xl sm:text-4xl font-semibold text-[#2F2F2E] text-balance leading-tight">
-          Fit <span className="italic font-medium">anywhere</span> = Feel{' '}
-          <span className="italic font-medium">good</span>
+        <h1 className="font-editorial text-3xl sm:text-4xl lg:text-[42px] font-semibold tracking-tight text-[#2F2F2E] text-balance leading-tight">
+          Fit <span className="italic font-medium text-[#c8666e]">Anywhere</span>{' '}
+          <span className="font-normal text-[#676765] mx-0.5">=</span> Feel{' '}
+          <span className="italic font-medium text-[#c8666e]">Good</span>
         </h1>
       </header>
 
@@ -73,8 +74,8 @@ export function WelcomeSplash({ onGetStarted }: WelcomeSplashProps) {
               </h2>
               <p className="text-sm text-[#676765] leading-relaxed">
                 Select from Bra, Panty, Shapewear, Swimwear, Activewear, and Cycling to get
-                precision size recommendations, sister sizes, and a downloadable PDF consultation
-                record.
+                precision size recommendations, alternate fit options, and a downloadable PDF
+                consultation record.
               </p>
             </div>
 

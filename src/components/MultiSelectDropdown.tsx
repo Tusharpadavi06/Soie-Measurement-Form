@@ -77,10 +77,10 @@ export function MultiSelectDropdown({
     <div ref={containerRef} className="relative">
       <label
         htmlFor={id}
-        className="block text-sm font-medium text-[#2F2F2E] mb-1.5"
+        className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#575755] mb-1.5"
       >
         {label}
-        {required && <span className="text-[#d45d66] ml-1">*</span>}
+        {required && <span className="text-[#d45d66] ml-0.5">*</span>}
       </label>
 
       <button
@@ -88,12 +88,12 @@ export function MultiSelectDropdown({
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
-        className={`w-full min-h-[46px] px-3.5 py-2 text-left rounded-lg border bg-white transition-colors flex items-center justify-between gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#efa4a9] ${
+        className={`w-full min-h-[46px] px-3.5 py-2 text-left rounded-xl border transition-all flex items-center justify-between gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#efa4a9]/35 ${
           error
-            ? 'border-rose-400 bg-rose-50/30'
+            ? 'border-rose-400 bg-rose-50/40'
             : open
-            ? 'border-[#efa4a9]'
-            : 'border-stone-300 hover:border-[#676765]'
+            ? 'border-[#efa4a9] bg-white ring-2 ring-[#efa4a9]/20'
+            : 'border-stone-200/90 bg-[#FBF9F8] hover:bg-white hover:border-stone-300'
         }`}
       >
         <div className="flex flex-wrap items-center gap-1.5 flex-1">

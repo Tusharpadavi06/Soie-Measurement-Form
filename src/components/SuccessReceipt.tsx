@@ -78,32 +78,42 @@ export function SuccessReceipt({
             </div>
           </div>
 
-          {/* PDF Copy & Sheet Delivery Strip */}
+          {/* PDF Copy, Thank-You Email & Google Sheet Delivery Strip */}
           <div className="rounded-xl bg-[#F6F2F0] border border-stone-200/80 p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-1.5">
               <div className="flex items-center gap-2 text-sm font-semibold text-[#2F2F2E]">
-                <Mail className="w-4 h-4 text-[#676765]" />
+                <Mail
+                  className={`w-4 h-4 shrink-0 ${
+                    submission.deliveryStatus?.emailSent ? 'text-emerald-700' : 'text-amber-600'
+                  }`}
+                />
                 <span>
-                  {submission.deliveryStatus?.emailSent
-                    ? `PDF copy emailed to ${submission.client.email}`
-                    : `PDF copy prepared for ${submission.client.email}`}
+                  {submission.deliveryStatus?.emailNote ||
+                    (submission.deliveryStatus?.emailSent
+                      ? `Thank-you email & PDF sent to ${submission.client.email}`
+                      : `PDF copy prepared for ${submission.client.email}`)}
                 </span>
               </div>
-              <p className="text-xs text-[#676765] flex items-center gap-1.5">
-                <Sheet className="w-3.5 h-3.5 shrink-0" />
+              <p className="text-xs text-[#676765] flex flex-wrap items-center gap-1.5">
+                <Sheet
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    submission.deliveryStatus?.sheetSynced ? 'text-emerald-700' : 'text-amber-600'
+                  }`}
+                />
                 <span>
-                  {submission.deliveryStatus?.sheetSynced
-                    ? 'Synced to Google Sheet tabs'
-                    : submission.deliveryStatus?.sheetNote ||
-                      'Saved locally — connect your Google Sheet webhook in Setup to auto-sync.'}
+                  {submission.deliveryStatus?.sheetNote ||
+                    (submission.deliveryStatus?.sheetSynced
+                      ? 'Saved to Google Sheet.'
+                      : 'Not synced to Google Sheet — connect your Apps Script URL in Setup.')}
                 </span>
-                {!submission.deliveryStatus?.sheetSynced && (
+                {(!submission.deliveryStatus?.sheetSynced ||
+                  !submission.deliveryStatus?.emailSent) && (
                   <button
                     type="button"
                     onClick={onOpenSetup}
-                    className="underline font-medium text-[#2F2F2E] hover:text-[#676765] ml-1"
+                    className="underline font-semibold text-[#2F2F2E] hover:text-[#676765] ml-1"
                   >
-                    Configure
+                    Connect / Fix Sheet &amp; Email
                   </button>
                 )}
               </p>

@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import {
+  ArrowLeft,
   ArrowRight,
   BookOpen,
   Check,
   Edit3,
   Mail,
+  Phone,
   Send,
   SlidersHorizontal,
+  User,
 } from 'lucide-react';
 import {
   ACTIVEWEAR_SIZE_OPTIONS,
@@ -57,7 +60,6 @@ import {
 } from './utils/sizeCalculator';
 import { buildConsultationPdf } from './utils/pdfGenerator';
 import { SoieLogo } from './components/SoieLogo';
-import { CategoryIcon } from './components/CategoryIcons';
 import { CategoryGuideCard } from './components/CategoryGuideCard';
 import { MultiSelectDropdown } from './components/MultiSelectDropdown';
 import { SampleInterestModal } from './components/SampleInterestModal';
@@ -164,14 +166,15 @@ const GUIDE_IMAGES_TO_PRELOAD = [
 ];
 
 export default function App() {
-  const [appStep, setAppStep] = useState<'welcome' | 'client' | 'consultation'>('welcome');
+  const [appStep, setAppStep] = useState<
+    'welcome' | 'client' | 'products' | 'details' | 'results'
+  >('welcome');
   const [selectedProducts, setSelectedProducts] = useState<ProductCategory[]>([
     'Bra',
     'Panty',
     'Shapewear',
   ]);
   const [activeCategory, setActiveCategory] = useState<ProductCategory>('Bra');
-  const [mobileScreen, setMobileScreen] = useState<'measure' | 'results'>('measure');
   const [unit, setUnit] = useState<MeasurementUnit>('cm');
   const [braFocusZone, setBraFocusZone] = useState<'underbust' | 'overbust'>('underbust');
 
@@ -244,8 +247,6 @@ export default function App() {
     [bra.bandSize, bra.cupSize]
   );
 
-  const activeProductsLabel = selectedProducts.join(' · ');
-
   const clearError = (key: string) => {
     if (errors[key]) {
       setErrors((prev) => {
@@ -259,19 +260,16 @@ export default function App() {
   // Category selection & inclusion handlers
   const handleSelectCategoryTab = (cat: ProductCategory) => {
     setActiveCategory(cat);
-    setMobileScreen('measure');
     if (!selectedProducts.includes(cat)) {
       setSelectedProducts((prev) =>
         PRODUCT_ORDER.filter((p) => prev.includes(p) || p === cat)
       );
     }
+    setAppStep('details');
+    scrollToTop();
   };
 
-  const handleToggleProductInclude = (
-    cat: ProductCategory,
-    e: React.MouseEvent
-  ) => {
-    e.stopPropagation();
+  const handleToggleProductInclude = (cat: ProductCategory) => {
     setErrors({});
     setSelectedProducts((prev) => {
       if (prev.includes(cat)) {
@@ -431,6 +429,9 @@ export default function App() {
     const e: Record<string, string> = {};
 
     if (cat === 'Bra') {
+      if (!bra.brandsUsed.trim()) {
+        e.braBrands = 'Brands You Use is required.';
+      }
       if (!bra.underbustRange || !bra.bandSize) {
         e.braUnderbust = 'Please select your Underbust (cm) measurement.';
       }
@@ -440,6 +441,9 @@ export default function App() {
     } else if (cat === 'Panty') {
       if (!panty.currentSize.trim()) {
         e.pantyCurrentSize = 'Current Panty Size is required.';
+      }
+      if (!panty.brandsUsed.trim()) {
+        e.pantyBrands = 'Brands You Use is required.';
       }
       if (panty.pantyTypes.length === 0) {
         e.pantyTypes = 'Select at least one Panty Type.';
@@ -454,6 +458,9 @@ export default function App() {
       if (!shapewear.currentSize.trim()) {
         e.shapewearCurrentSize = 'Current Shapewear Size is required.';
       }
+      if (!shapewear.brandsUsed.trim()) {
+        e.shapewearBrands = 'Brands You Use is required.';
+      }
       if (shapewear.shapewearTypes.length === 0) {
         e.shapewearTypes = 'Select at least one Shapewear Type.';
       }
@@ -464,6 +471,9 @@ export default function App() {
       if (!swimwear.currentSize.trim()) {
         e.swimCurrentSize = 'Current Swimwear Size is required.';
       }
+      if (!swimwear.brandsUsed.trim()) {
+        e.swimBrands = 'Brands You Use is required.';
+      }
       if (swimwear.swimwearTypes.length === 0) {
         e.swimTypes = 'Select at least one Swimwear Type.';
       }
@@ -471,6 +481,9 @@ export default function App() {
         e.swimSize = 'Please select your Swimwear measurement range.';
       }
     } else if (cat === 'Activewear') {
+      if (!activewear.brandsUsed.trim()) {
+        e.activeBrands = 'Brands You Use is required.';
+      }
       if (activewear.activewearTypes.length === 0) {
         e.activeTypes = 'Select at least one Activewear Type.';
       }
@@ -478,6 +491,9 @@ export default function App() {
         e.activeSize = 'Please select your Activewear measurement range.';
       }
     } else if (cat === 'Cycling') {
+      if (!cycling.brandsUsed.trim()) {
+        e.cycBrands = 'Brands You Use is required.';
+      }
       if (cycling.cyclingTypes.length === 0) {
         e.cycTypes = 'Select at least one Cycling Apparel Type.';
       }
@@ -550,15 +566,52 @@ export default function App() {
       return;
     }
     setErrors({});
-    setAppStep('consultation');
+    setAppStep('products');
+    scrollToTop();
+  };
+
+  const handleContinueFromProducts = () => {
+    if (selectedProducts.length === 0) return;
+    setErrors({});
+    const first = selectedProducts[0];
+    setActiveCategory(first);
+    setAppStep('details');
     scrollToTop();
   };
 
   const activeSelectedIndex = selectedProducts.indexOf(activeCategory);
+  const prevSelectedProduct =
+    activeSelectedIndex > 0 ? selectedProducts[activeSelectedIndex - 1] : null;
   const nextSelectedProduct =
     activeSelectedIndex >= 0 && activeSelectedIndex < selectedProducts.length - 1
       ? selectedProducts[activeSelectedIndex + 1]
       : null;
+
+  const handleBackNavigation = () => {
+    setErrors({});
+    if (submittedRecord) {
+      setSubmittedRecord(null);
+      setAppStep('results');
+      scrollToTop();
+      return;
+    }
+    if (appStep === 'client') {
+      setAppStep('welcome');
+    } else if (appStep === 'products') {
+      setAppStep('client');
+    } else if (appStep === 'details') {
+      if (prevSelectedProduct) {
+        setActiveCategory(prevSelectedProduct);
+      } else {
+        setAppStep('products');
+      }
+    } else if (appStep === 'results') {
+      const last = selectedProducts[selectedProducts.length - 1] || 'Bra';
+      setActiveCategory(last);
+      setAppStep('details');
+    }
+    scrollToTop();
+  };
 
   const handleNextOrCalculateClick = () => {
     const currentErrors = validateCategory(activeCategory);
@@ -586,12 +639,8 @@ export default function App() {
     }
 
     setErrors({});
-    setMobileScreen('results');
-    if (window.innerWidth >= 1024) {
-      resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } else {
-      scrollToTop();
-    }
+    setAppStep('results');
+    scrollToTop();
   };
 
   const handleOpenSampleModal = () => {
@@ -600,7 +649,7 @@ export default function App() {
       setErrors(check.errors);
       if (check.firstErrorCategory && check.firstErrorCategory !== 'client') {
         setActiveCategory(check.firstErrorCategory);
-        setMobileScreen('measure');
+        setAppStep('details');
         scrollToTop();
       } else if (check.firstErrorCategory === 'client') {
         setAppStep('client');
@@ -650,13 +699,37 @@ export default function App() {
       // ignore quota errors
     }
 
-    const timeoutPromise = new Promise<{ timedOut: true }>((resolve) =>
-      setTimeout(() => resolve({ timedOut: true }), 2500)
-    );
-
     const activeScriptUrl = scriptUrl.trim();
-    const directWebhookPromise = activeScriptUrl
-      ? fetch(activeScriptUrl, {
+    let resolvedServer: {
+      ok?: boolean;
+      emailSent?: boolean;
+      emailNote?: string;
+      sheetSynced?: boolean;
+      sheetNote?: string;
+    } | null = null;
+
+    try {
+      const serverRes = await fetch('/api/consultations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          submission,
+          scriptUrl: activeScriptUrl,
+          pdfBase64,
+          pdfFilename,
+        }),
+      });
+      if (serverRes.ok) {
+        resolvedServer = await serverRes.json();
+      }
+    } catch {
+      resolvedServer = null;
+    }
+
+    // Browser-only fallback ONLY if Express backend could not be reached directly
+    if (!resolvedServer && activeScriptUrl) {
+      try {
+        await fetch(activeScriptUrl, {
           method: 'POST',
           mode: 'no-cors',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -665,46 +738,28 @@ export default function App() {
             pdfBase64,
             pdfFilename,
           }),
-        })
-          .then(() => ({ ok: true }))
-          .catch(() => ({ ok: false }))
-      : Promise.resolve({ ok: false });
-
-    const serverRelayPromise = fetch('/api/consultations', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        submission,
-        scriptUrl: activeScriptUrl,
-        pdfBase64,
-        pdfFilename,
-      }),
-    })
-      .then((r) => r.json())
-      .catch(() => null);
-
-    const [, serverResult] = await Promise.all([
-      Promise.race([directWebhookPromise, timeoutPromise]),
-      Promise.race([serverRelayPromise, timeoutPromise]),
-    ]);
-
-    const resolvedServer =
-      serverResult && !('timedOut' in serverResult) ? serverResult : null;
+        });
+        resolvedServer = {
+          emailSent: true,
+          emailNote: `Dispatched to Apps Script for ${submission.client.email}`,
+          sheetSynced: true,
+          sheetNote: 'Dispatched to Google Sheet webhook.',
+        };
+      } catch {
+        resolvedServer = null;
+      }
+    }
 
     submission.deliveryStatus = {
       pdfGenerated: true,
-      emailSent: Boolean(resolvedServer?.emailSent) || Boolean(activeScriptUrl),
+      emailSent: Boolean(resolvedServer?.emailSent),
       emailNote:
         resolvedServer?.emailNote ||
-        (activeScriptUrl
-          ? `PDF copy emailed via Apps Script to ${submission.client.email}`
-          : `PDF ready for download (connect Apps Script or SMTP to auto-email ${submission.client.email})`),
-      sheetSynced: Boolean(resolvedServer?.sheetSynced) || Boolean(activeScriptUrl),
+        `Thank-you email not sent — paste your Apps Script URL in Sheet & Email Setup.`,
+      sheetSynced: Boolean(resolvedServer?.sheetSynced),
       sheetNote:
         resolvedServer?.sheetNote ||
-        (activeScriptUrl
-          ? 'Synced to Google Sheet tabs.'
-          : 'Saved locally — paste your Google Apps Script URL in Setup to auto-sync.'),
+        'Saved locally only — paste your Google Apps Script URL in Sheet & Email Setup.',
     };
 
     setIsSubmitting(false);
@@ -727,7 +782,6 @@ export default function App() {
   const handleReset = () => {
     setSelectedProducts(['Bra', 'Panty', 'Shapewear']);
     setActiveCategory('Bra');
-    setMobileScreen('measure');
     setUnderbustCm(75);
     setOverbustCm(90);
     setPantyHipCm(93);
@@ -773,9 +827,13 @@ export default function App() {
   }, [selectedProducts, bra.recommendedSize, panty.recommendedSize, shapewear.recommendedSize, swimwear.recommendedSize, activewear.recommendedSize, cycling.recommendedSize]);
 
   const activeCatMissingFields = (cat: ProductCategory): boolean => {
+    if (cat === 'Bra') {
+      return !bra.brandsUsed.trim();
+    }
     if (cat === 'Panty') {
       return (
         !panty.currentSize.trim() ||
+        !panty.brandsUsed.trim() ||
         panty.pantyTypes.length === 0 ||
         panty.rises.length === 0
       );
@@ -783,20 +841,22 @@ export default function App() {
     if (cat === 'Shapewear') {
       return (
         !shapewear.currentSize.trim() ||
+        !shapewear.brandsUsed.trim() ||
         shapewear.shapewearTypes.length === 0
       );
     }
     if (cat === 'Swimwear') {
       return (
         !swimwear.currentSize.trim() ||
+        !swimwear.brandsUsed.trim() ||
         swimwear.swimwearTypes.length === 0
       );
     }
     if (cat === 'Activewear') {
-      return activewear.activewearTypes.length === 0;
+      return !activewear.brandsUsed.trim() || activewear.activewearTypes.length === 0;
     }
     if (cat === 'Cycling') {
-      return cycling.cyclingTypes.length === 0;
+      return !cycling.brandsUsed.trim() || cycling.cyclingTypes.length === 0;
     }
     return false;
   };
@@ -824,12 +884,15 @@ export default function App() {
     const step = unit === 'in' ? 0.2 : 0.5;
 
     return (
-      <div className="space-y-2">
+      <div className="space-y-2.5">
         <div className="flex items-center justify-between gap-3">
-          <label htmlFor={id} className="text-sm font-semibold text-[#2F2F2E]">
+          <label
+            htmlFor={id}
+            className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#575755]"
+          >
             {label}
           </label>
-          <div className="flex items-center rounded-lg border border-stone-300 bg-white overflow-hidden">
+          <div className="flex items-center rounded-xl border border-stone-200/90 bg-[#FBF9F8] focus-within:bg-white focus-within:border-[#efa4a9] focus-within:ring-2 focus-within:ring-[#efa4a9]/20 overflow-hidden transition-all">
             <input
               type="number"
               aria-label={`${label} numeric value in ${unit}`}
@@ -845,9 +908,9 @@ export default function App() {
                 const nextCm = unit === 'in' ? inchesToCm(clampedDisplay) : clampedDisplay;
                 onChangeCm(nextCm);
               }}
-              className="w-16 px-2 py-1.5 text-right text-sm font-bold tabular-nums text-[#2F2F2E] focus:outline-none"
+              className="w-16 px-2.5 py-1.5 text-right text-sm font-bold tabular-nums text-[#2F2F2E] bg-transparent focus:outline-none"
             />
-            <span className="px-2 py-1.5 bg-[#F6F2F0] text-xs font-semibold text-[#676765] border-l border-stone-200">
+            <span className="px-2.5 py-1.5 bg-[#F6F2F0] text-[11px] font-semibold text-[#676765] border-l border-stone-200/80">
               {unit}
             </span>
           </div>
@@ -862,7 +925,7 @@ export default function App() {
           value={Math.min(Math.max(cmValue, minCm), maxCm)}
           onFocus={onFocusZone}
           onChange={(e) => onChangeCm(Number(e.target.value))}
-          className="w-full soie-slider bg-stone-200"
+          className="w-full soie-slider bg-stone-200/90"
         />
 
         <div className="flex justify-between text-[11px] font-medium text-[#676765] tabular-nums">
@@ -877,6 +940,37 @@ export default function App() {
     );
   };
 
+  const renderHeader = (showBack = true) => (
+    <header className="shrink-0 z-40 bg-[#efa4a9] text-white shadow-sm">
+      <div className="max-w-6xl mx-auto px-3 sm:px-6 py-2 relative flex flex-col items-center justify-center text-center">
+        {showBack && (
+          <button
+            type="button"
+            onClick={handleBackNavigation}
+            aria-label="Go back"
+            className="absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-semibold inline-flex items-center gap-1 transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span className="hidden sm:inline">Back</span>
+          </button>
+        )}
+        <SoieLogo variant="header" className="h-8 sm:h-9 mx-auto" />
+        <span className="mt-0.5 text-xs sm:text-sm font-bold tracking-wide text-white whitespace-nowrap">
+          Fit &amp; Size Calculator
+        </span>
+      </div>
+    </header>
+  );
+
+  const renderFooter = () => (
+    <footer className="w-full max-w-6xl mx-auto px-4 py-3 border-t border-stone-200/70 text-center space-y-0.5 text-xs text-[#676765]">
+      <div className="font-semibold tracking-[0.2em] text-[#2F2F2E]">SOIE</div>
+      <div>Official Intimate Wear Fit &amp; Size Consultation</div>
+      <div>© {new Date().getFullYear()} SOIE · All rights reserved</div>
+    </footer>
+  );
+
+  // PAGE 1: WELCOME SPLASH
   if (appStep === 'welcome') {
     return (
       <WelcomeSplash
@@ -888,830 +982,1052 @@ export default function App() {
     );
   }
 
+  // PAGE 2: CLIENT INFORMATION (FULL-SIZE MODERN SPLIT CONSULTATION STUDIO)
   if (appStep === 'client') {
     return (
       <div className="h-dvh overflow-hidden bg-[#F6F2F0] flex flex-col">
-        {/* FROZEN & CENTERED SOIE APP HEADER */}
-        <header className="shrink-0 z-40 bg-[#efa4a9] text-white shadow-sm">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-2 flex flex-col items-center justify-center text-center">
-            <SoieLogo variant="header" className="h-8 sm:h-9 mx-auto" />
-            <span className="mt-0.5 text-xs sm:text-sm font-bold tracking-wide text-white whitespace-nowrap">
-              Fit &amp; Size Calculator
-            </span>
-          </div>
-        </header>
+        {renderHeader(true)}
 
-        {/* SCROLLABLE BODY STRICTLY BELOW HEADER (HIDDEN SCROLLBAR) */}
         <div
           ref={scrollContainerRef}
           className="flex-1 overflow-y-auto no-scrollbar flex flex-col justify-between"
         >
-          {/* STEP 1: CLIENT INFORMATION PAGE */}
-          <main className="flex-1 w-full max-w-xl mx-auto px-4 py-8 sm:py-12 flex items-center">
-          <section className="w-full bg-white rounded-2xl border border-stone-200/90 shadow-sm p-6 sm:p-8 space-y-6">
-            <div className="pb-3 border-b border-stone-200/80">
-              <h1 className="font-editorial text-2xl sm:text-3xl font-semibold text-[#2F2F2E]">
-                Client Information
-              </h1>
-            </div>
-
-            <div className="space-y-4">
-              <div>
-                <label
-                  htmlFor="client-name"
-                  className="block text-xs font-medium text-[#2F2F2E] mb-1.5"
-                >
-                  Full Name <span className="text-[#d45d66]">*</span>
-                </label>
-                <input
-                  id="client-name"
-                  type="text"
-                  value={client.fullName}
-                  onChange={(e) => {
-                    clearError('fullName');
-                    setClient((prev) => ({ ...prev, fullName: e.target.value }));
-                  }}
-                  placeholder="e.g. Priya Sharma"
-                  className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#efa4a9] ${
-                    errors.fullName ? 'border-rose-400' : 'border-stone-300'
-                  }`}
+          <main className="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-7 flex flex-col justify-center">
+            <section className="w-full grid grid-cols-1 lg:grid-cols-12 bg-white rounded-3xl border border-stone-200/80 shadow-[0_8px_36px_-14px_rgba(47,47,46,0.12)] overflow-hidden lg:min-h-[540px]">
+              {/* Left Editorial Studio Panel */}
+              <div className="relative lg:col-span-5 h-44 sm:h-52 lg:h-auto overflow-hidden bg-[#2F2F2E]">
+                <img
+                  src={BRAND_ASSETS.welcomeHero}
+                  alt="SOIE intimate wear studio"
+                  loading="eager"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover object-top"
                 />
-                {errors.fullName && (
-                  <p className="mt-1 text-xs text-rose-600">{errors.fullName}</p>
-                )}
+                <div className="absolute inset-0 bg-gradient-to-t from-[#2F2F2E]/85 via-[#2F2F2E]/30 to-transparent" />
+                <div className="absolute inset-x-0 bottom-0 p-5 sm:p-7 lg:p-8 text-white space-y-2">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#efa4a9]">
+                    SOIE Fit Studio
+                  </div>
+                  <div className="font-editorial text-2xl sm:text-3xl lg:text-4xl font-semibold leading-tight text-white">
+                    Fit Anywhere = <span className="italic font-medium">Feel Good</span>
+                  </div>
+                  <p className="hidden lg:block text-xs text-white/80 tracking-wide pt-1">
+                    Bra · Panty · Shapewear · Swimwear · Activewear · Cycling
+                  </p>
+                </div>
               </div>
 
-              <div>
-                <label
-                  htmlFor="client-contact"
-                  className="block text-xs font-medium text-[#2F2F2E] mb-1.5"
-                >
-                  Contact Number <span className="text-[#d45d66]">*</span>
-                </label>
-                <input
-                  id="client-contact"
-                  type="tel"
-                  value={client.contactNumber}
-                  onChange={(e) => {
-                    clearError('contactNumber');
-                    setClient((prev) => ({ ...prev, contactNumber: e.target.value }));
-                  }}
-                  placeholder="e.g. 9876543210"
-                  className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border text-sm bg-white tabular-nums focus:outline-none focus:ring-2 focus:ring-[#efa4a9] ${
-                    errors.contactNumber ? 'border-rose-400' : 'border-stone-300'
-                  }`}
-                />
-                {errors.contactNumber && (
-                  <p className="mt-1 text-xs text-rose-600">{errors.contactNumber}</p>
-                )}
+              {/* Right Full-Width Client Information Form */}
+              <div className="lg:col-span-7 p-6 sm:p-10 lg:p-12 xl:p-14 flex flex-col justify-center">
+                <div className="w-full space-y-7">
+                  <div className="pb-4 border-b border-stone-200/80">
+                    <h1 className="font-editorial text-3xl sm:text-4xl font-semibold text-[#2F2F2E] leading-tight">
+                      Client Information
+                    </h1>
+                  </div>
+
+                  <div className="space-y-5">
+                    <div>
+                      <label
+                        htmlFor="client-name"
+                        className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-[#575755] mb-2"
+                      >
+                        Full Name <span className="text-[#d45d66]">*</span>
+                      </label>
+                      <div className="relative">
+                        <User className="w-4 h-4 text-stone-400 pointer-events-none absolute left-4 top-1/2 -translate-y-1/2" />
+                        <input
+                          id="client-name"
+                          type="text"
+                          value={client.fullName}
+                          onChange={(e) => {
+                            clearError('fullName');
+                            setClient((prev) => ({ ...prev, fullName: e.target.value }));
+                          }}
+                          placeholder="e.g. Priya Sharma"
+                          className={`w-full min-h-[50px] pl-11 pr-4 py-3 rounded-xl border text-sm text-[#2F2F2E] placeholder:text-stone-400 transition-all focus:outline-none focus:ring-2 focus:ring-[#efa4a9]/25 focus:bg-white ${
+                            errors.fullName
+                              ? 'border-rose-400 bg-rose-50/40 focus:border-rose-400'
+                              : 'border-stone-200/90 bg-[#FBF9F8] hover:border-stone-300 focus:border-[#efa4a9]'
+                          }`}
+                        />
+                      </div>
+                      {errors.fullName && (
+                        <p className="mt-1.5 text-xs text-rose-600">{errors.fullName}</p>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                      <div>
+                        <label
+                          htmlFor="client-contact"
+                          className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-[#575755] mb-2"
+                        >
+                          Contact Number <span className="text-[#d45d66]">*</span>
+                        </label>
+                        <div className="relative">
+                          <Phone className="w-4 h-4 text-stone-400 pointer-events-none absolute left-4 top-1/2 -translate-y-1/2" />
+                          <input
+                            id="client-contact"
+                            type="tel"
+                            value={client.contactNumber}
+                            onChange={(e) => {
+                              clearError('contactNumber');
+                              setClient((prev) => ({ ...prev, contactNumber: e.target.value }));
+                            }}
+                            placeholder="e.g. 9876543210"
+                            className={`w-full min-h-[50px] pl-11 pr-4 py-3 rounded-xl border text-sm text-[#2F2F2E] placeholder:text-stone-400 font-sans-clean tabular-nums transition-all focus:outline-none focus:ring-2 focus:ring-[#efa4a9]/25 focus:bg-white ${
+                              errors.contactNumber
+                                ? 'border-rose-400 bg-rose-50/40 focus:border-rose-400'
+                                : 'border-stone-200/90 bg-[#FBF9F8] hover:border-stone-300 focus:border-[#efa4a9]'
+                            }`}
+                          />
+                        </div>
+                        {errors.contactNumber && (
+                          <p className="mt-1.5 text-xs text-rose-600">{errors.contactNumber}</p>
+                        )}
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="client-email"
+                          className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-[#575755] mb-2"
+                        >
+                          Email ID <span className="text-[#d45d66]">*</span>
+                        </label>
+                        <div className="relative">
+                          <Mail className="w-4 h-4 text-stone-400 pointer-events-none absolute left-4 top-1/2 -translate-y-1/2" />
+                          <input
+                            id="client-email"
+                            type="email"
+                            value={client.email}
+                            onChange={(e) => {
+                              clearError('email');
+                              setClient((prev) => ({ ...prev, email: e.target.value }));
+                            }}
+                            placeholder="e.g. priya@example.com"
+                            className={`w-full min-h-[50px] pl-11 pr-4 py-3 rounded-xl border text-sm text-[#2F2F2E] placeholder:text-stone-400 transition-all focus:outline-none focus:ring-2 focus:ring-[#efa4a9]/25 focus:bg-white ${
+                              errors.email
+                                ? 'border-rose-400 bg-rose-50/40 focus:border-rose-400'
+                                : 'border-stone-200/90 bg-[#FBF9F8] hover:border-stone-300 focus:border-[#efa4a9]'
+                            }`}
+                          />
+                        </div>
+                        {errors.email && (
+                          <p className="mt-1.5 text-xs text-rose-600">{errors.email}</p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="pt-2">
+                    <button
+                      type="button"
+                      onClick={handleContinueFromClient}
+                      className="w-full min-h-[52px] px-6 py-3.5 rounded-xl bg-[#efa4a9] hover:bg-[#e79298] border border-[#e59298] text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-all shadow-sm"
+                    >
+                      <span>Continue</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
               </div>
+            </section>
+          </main>
 
-              <div>
-                <label
-                  htmlFor="client-email"
-                  className="block text-xs font-medium text-[#2F2F2E] mb-1.5"
-                >
-                  Email ID <span className="text-[#d45d66]">*</span>
-                </label>
-                <input
-                  id="client-email"
-                  type="email"
-                  value={client.email}
-                  onChange={(e) => {
-                    clearError('email');
-                    setClient((prev) => ({ ...prev, email: e.target.value }));
-                  }}
-                  placeholder="e.g. priya@example.com"
-                  className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#efa4a9] ${
-                    errors.email ? 'border-rose-400' : 'border-stone-300'
-                  }`}
-                />
-                {errors.email && (
-                  <p className="mt-1 text-xs text-rose-600">{errors.email}</p>
-                )}
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleContinueFromClient}
-              className="w-full min-h-[48px] px-6 py-3 rounded-xl bg-[#efa4a9] hover:bg-[#e79298] border border-[#e59298] text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors shadow-xs"
-            >
-              <span>Continue to Fit Consultation</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </section>
-        </main>
-
-        {/* COMPACT BOTTOM FOOTER */}
-        <footer className="w-full max-w-6xl mx-auto px-4 py-3 border-t border-stone-200/70 text-center space-y-0.5 text-xs text-[#676765]">
-          <div className="font-semibold tracking-[0.2em] text-[#2F2F2E]">SOIE</div>
-          <div>Official Intimate Wear Fit &amp; Size Consultation</div>
-          <div>© {new Date().getFullYear()} SOIE · All rights reserved</div>
-        </footer>
+          {renderFooter()}
         </div>
+
+        <SheetEmailSetupModal
+          isOpen={setupModalOpen}
+          scriptUrl={scriptUrl}
+          onSaveScriptUrl={handleSaveScriptUrl}
+          onClose={() => setSetupModalOpen(false)}
+        />
       </div>
     );
   }
 
-  return (
-    <div className="h-dvh overflow-hidden bg-[#F6F2F0] flex flex-col">
-      {/* FROZEN & CENTERED SOIE APP HEADER */}
-      <header className="shrink-0 z-40 bg-[#efa4a9] text-white shadow-sm">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-2 flex flex-col items-center justify-center text-center">
-          <SoieLogo variant="header" className="h-8 sm:h-9 mx-auto" />
-          <span className="mt-0.5 text-xs sm:text-sm font-bold tracking-wide text-white whitespace-nowrap">
-            Fit &amp; Size Calculator
-          </span>
-        </div>
-      </header>
+  // PAGE 3: PRODUCTS INCLUDED IN THIS CONSULTATION (FULL-PAGE 2x3 BLOCK GRID)
+  if (appStep === 'products') {
+    return (
+      <div className="h-dvh overflow-hidden bg-[#F6F2F0] flex flex-col">
+        {renderHeader(true)}
 
-      {/* SCROLLABLE BODY STRICTLY BELOW HEADER (HIDDEN SCROLLBAR) */}
-      <div
-        ref={scrollContainerRef}
-        className="flex-1 overflow-y-auto no-scrollbar flex flex-col justify-between"
-      >
-
-      {/* MAIN CALCULATOR & RESULTS WORKSPACE */}
-      <main className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-5">
-        {submittedRecord ? (
-          <div className="max-w-4xl mx-auto">
-            <SuccessReceipt
-              submission={submittedRecord}
-              onReset={handleReset}
-              onOpenSetup={() => setSetupModalOpen(true)}
-            />
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {/* HORIZONTAL CATEGORY STRIP WITH 3D STUDIO PRODUCT PHOTOS */}
-            <section className="bg-white rounded-2xl border border-stone-200/90 p-3.5 sm:p-4 shadow-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <div className="text-xs sm:text-sm font-semibold text-[#2F2F2E]">
+        <div
+          ref={scrollContainerRef}
+          className="flex-1 overflow-y-auto no-scrollbar flex flex-col justify-between"
+        >
+          <main className="flex-1 w-full max-w-5xl mx-auto px-3.5 sm:px-6 py-5 sm:py-8">
+            <section className="bg-white rounded-3xl border border-stone-200/80 shadow-[0_2px_24px_-8px_rgba(47,47,46,0.08)] p-5 sm:p-8 space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-stone-200/80">
+                <h1 className="font-editorial text-2xl sm:text-3xl font-semibold text-[#2F2F2E]">
                   Products Included in this Consultation
-                </div>
+                </h1>
                 <button
                   type="button"
                   onClick={selectAllProducts}
-                  className="min-h-[32px] px-3 py-1 rounded-lg border border-stone-300 bg-[#F6F2F0]/60 hover:bg-[#F6F2F0] text-xs font-semibold text-[#676765] whitespace-nowrap transition-colors"
+                  className="min-h-[36px] px-3.5 py-1.5 rounded-lg border border-stone-300 bg-[#F6F2F0]/70 hover:bg-[#F6F2F0] text-xs font-semibold text-[#676765] whitespace-nowrap transition-colors"
                 >
                   Select All (6)
                 </button>
               </div>
 
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+              {/* 2-2 BLOCK GRID (2 COLUMNS x 3 ROWS = 6 PRODUCTS WITH REALISTIC STUDIO PHOTOS) */}
+              <div className="grid grid-cols-2 gap-3.5 sm:gap-5">
                 {PRODUCT_OPTIONS.map((opt) => {
-                  const isActiveTab = activeCategory === opt.id;
                   const isIncluded = selectedProducts.includes(opt.id);
                   return (
-                    <div
+                    <button
                       key={opt.id}
-                      onClick={() => handleSelectCategoryTab(opt.id)}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          handleSelectCategoryTab(opt.id);
-                        }
-                      }}
-                      className={`relative rounded-xl border px-2 pt-2.5 pb-2 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition-all select-none ${
-                        isActiveTab
-                          ? 'bg-[#676765] border-[#555553] text-white shadow-sm'
-                          : isIncluded
-                            ? 'bg-[#efa4a9]/12 border-[#efa4a9] text-[#2F2F2E] hover:bg-[#efa4a9]/20'
-                            : 'bg-[#F6F2F0]/50 border-stone-200 text-[#676765] hover:border-stone-300'
+                      type="button"
+                      aria-pressed={isIncluded}
+                      onClick={() => handleToggleProductInclude(opt.id)}
+                      className={`group relative rounded-2xl border overflow-hidden flex flex-col text-left transition-all duration-200 select-none ${
+                        isIncluded
+                          ? 'bg-white border-[#efa4a9] ring-2 ring-[#efa4a9]/40 shadow-[0_6px_22px_-8px_rgba(239,164,169,0.55)]'
+                          : 'bg-white border-stone-200/90 hover:border-stone-300 hover:-translate-y-0.5 shadow-xs'
                       }`}
                     >
-                      <button
-                        type="button"
-                        aria-label={`${isIncluded ? 'Exclude' : 'Include'} ${opt.label} in consultation`}
-                        aria-pressed={isIncluded}
-                        onClick={(e) => handleToggleProductInclude(opt.id, e)}
-                        className={`absolute top-1.5 right-1.5 z-10 w-5 h-5 rounded flex items-center justify-center border transition-colors ${
+                      <span
+                        className={`absolute top-2.5 right-2.5 sm:top-3 sm:right-3 z-10 w-6 h-6 rounded-full flex items-center justify-center border transition-all shadow-xs ${
                           isIncluded
                             ? 'bg-[#efa4a9] border-[#e59298] text-white'
-                            : 'bg-white border-stone-300 text-transparent hover:border-stone-400'
+                            : 'bg-white/90 backdrop-blur-sm border-stone-300 text-transparent'
                         }`}
                       >
-                        <Check className="w-3 h-3" />
-                      </button>
+                        <Check className="w-3.5 h-3.5" />
+                      </span>
 
-                      <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-white border border-stone-100 overflow-hidden flex items-center justify-center p-1">
+                      <div className="w-full aspect-square bg-[#FAF7F5] overflow-hidden">
                         <img
                           src={opt.image}
-                          alt={`${opt.label} product view`}
+                          alt={`${opt.label} studio photograph`}
                           loading="eager"
                           referrerPolicy="no-referrer"
-                          className="w-full h-full object-contain"
+                          className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.04]"
                         />
                       </div>
-                      <span className="text-xs font-semibold truncate max-w-full">
-                        {opt.label}
-                      </span>
-                    </div>
+
+                      <div
+                        className={`px-3.5 py-2.5 sm:px-4 sm:py-3 border-t transition-colors ${
+                          isIncluded
+                            ? 'bg-[#efa4a9]/10 border-[#efa4a9]/30'
+                            : 'bg-white border-stone-100'
+                        }`}
+                      >
+                        <div className="text-sm sm:text-base font-bold tracking-tight text-[#2F2F2E]">
+                          {opt.label}
+                        </div>
+                        <div className="text-[11px] sm:text-xs text-[#676765] truncate mt-0.5">
+                          {opt.description}
+                        </div>
+                      </div>
+                    </button>
                   );
                 })}
               </div>
+
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={handleContinueFromProducts}
+                  className="w-full min-h-[50px] px-6 py-3 rounded-xl bg-[#efa4a9] hover:bg-[#e79298] border border-[#e59298] text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors shadow-xs"
+                >
+                  <span>
+                    Continue to {selectedProducts[0]} Details ({selectedProducts.length} Selected)
+                  </span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
             </section>
+          </main>
 
-            {/* DUAL-PANEL CALCULATOR + RESULTS */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-              {/* LEFT PANEL: DETAILS & STYLE PREFERENCES FIRST -> ENTER YOUR MEASUREMENTS */}
-              <section
-                className={`lg:col-span-7 bg-white rounded-2xl border border-stone-200/90 shadow-xs overflow-hidden ${
-                  mobileScreen === 'measure' ? 'block' : 'hidden lg:block'
-                }`}
-              >
-                <div className="p-5 space-y-6">
-                  {/* 1. DETAILS & STYLE PREFERENCES FIRST */}
-                  <div className="space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-stone-200/80">
-                      <h2 className="text-base font-bold text-[#2F2F2E] flex items-center gap-2">
-                        <SlidersHorizontal className="w-4 h-4 text-[#676765]" />
-                        <span>{activeCategory} Details &amp; Style Preferences</span>
-                      </h2>
-                      <span className="text-xs text-[#676765]">
-                        {activeCategory === 'Bra'
-                          ? 'All fields optional'
-                          : 'Fields marked * required for record'}
-                      </span>
-                    </div>
-                    {/* BRA DETAILS (NO MANDATORY FIELDS) */}
-                    {activeCategory === 'Bra' && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                          <label htmlFor="bra-current-size" className="block text-xs font-medium text-[#2F2F2E] mb-1">
-                            Current Bra Size
-                          </label>
-                          <input
-                            id="bra-current-size"
-                            type="text"
-                            value={bra.currentSize}
-                            onChange={(e) => setBra((p) => ({ ...p, currentSize: e.target.value }))}
-                            placeholder="e.g. 34B or 36C"
-                            className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#efa4a9]"
-                          />
-                        </div>
-                        <div>
-                          <label htmlFor="bra-brands" className="block text-xs font-medium text-[#2F2F2E] mb-1">
-                            Brands You Use
-                          </label>
-                          <input
-                            id="bra-brands"
-                            type="text"
-                            value={bra.brandsUsed}
-                            onChange={(e) => setBra((p) => ({ ...p, brandsUsed: e.target.value }))}
-                            placeholder="e.g. SOIE, Enamor, Triumph"
-                            className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#efa4a9]"
-                          />
-                        </div>
-                        <div>
-                          <label htmlFor="bra-style" className="block text-xs font-medium text-[#2F2F2E] mb-1">
-                            Style Number If Known
-                          </label>
-                          <input
-                            id="bra-style"
-                            type="text"
-                            value={bra.styleNumber}
-                            onChange={(e) => setBra((p) => ({ ...p, styleNumber: e.target.value }))}
-                            placeholder="e.g. SB1029 (Optional)"
-                            className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#efa4a9]"
-                          />
-                        </div>
-                        <MultiSelectDropdown
-                          id="bra-type"
-                          label="Bra Type"
-                          options={BRA_TYPE_OPTIONS}
-                          selected={bra.braTypes}
-                          onChange={(next) => setBra((p) => ({ ...p, braTypes: next }))}
-                        />
-                        <div>
-                          <label htmlFor="bra-padding" className="block text-xs font-medium text-[#2F2F2E] mb-1">
-                            Padding
-                          </label>
-                          <select
-                            id="bra-padding"
-                            value={bra.padding}
-                            onChange={(e) => setBra((p) => ({ ...p, padding: e.target.value }))}
-                            className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#efa4a9]"
-                          >
-                            <option value="">Select the Option</option>
-                            {BRA_PADDING_OPTIONS.map((opt) => (
-                              <option key={opt} value={opt}>
-                                {opt}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                        <div>
-                          <label htmlFor="bra-wire" className="block text-xs font-medium text-[#2F2F2E] mb-1">
-                            Wire
-                          </label>
-                          <select
-                            id="bra-wire"
-                            value={bra.wire}
-                            onChange={(e) => setBra((p) => ({ ...p, wire: e.target.value }))}
-                            className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#efa4a9]"
-                          >
-                            <option value="">Select the Option</option>
-                            {BRA_WIRE_OPTIONS.map((opt) => (
-                              <option key={opt} value={opt}>
-                                {opt}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                        <div className="sm:col-span-2">
-                          <label htmlFor="bra-pref" className="block text-xs font-medium text-[#2F2F2E] mb-1">
-                            Preference if any
-                          </label>
-                          <input
-                            id="bra-pref"
-                            type="text"
-                            value={bra.preference}
-                            onChange={(e) => setBra((p) => ({ ...p, preference: e.target.value }))}
-                            placeholder="e.g. cotton cups, full support, daily comfort..."
-                            className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#efa4a9]"
-                          />
-                        </div>
-                      </div>
-                    )}
+          {renderFooter()}
+        </div>
 
-                    {/* PANTY DETAILS */}
-                    {activeCategory === 'Panty' && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                          <label htmlFor="panty-current-size" className="block text-xs font-medium text-[#2F2F2E] mb-1">
-                            Current Panty Size <span className="text-[#d45d66]">*</span>
-                          </label>
-                          <input
-                            id="panty-current-size"
-                            type="text"
-                            value={panty.currentSize}
-                            onChange={(e) => {
-                              clearError('pantyCurrentSize');
-                              setPanty((p) => ({ ...p, currentSize: e.target.value }));
-                            }}
-                            placeholder="e.g. S, M, L, XL"
-                            className={`w-full min-h-[42px] px-3 py-2 rounded-lg border text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#efa4a9] ${
-                              errors.pantyCurrentSize ? 'border-rose-400' : 'border-stone-300'
-                            }`}
-                          />
-                          {errors.pantyCurrentSize && (
-                            <p className="mt-1 text-xs text-rose-600">{errors.pantyCurrentSize}</p>
+        <SheetEmailSetupModal
+          isOpen={setupModalOpen}
+          scriptUrl={scriptUrl}
+          onSaveScriptUrl={handleSaveScriptUrl}
+          onClose={() => setSetupModalOpen(false)}
+        />
+      </div>
+    );
+  }
+
+  // PAGE 4 (DETAILS & MEASUREMENTS) & PAGE 5 (FINAL RESULTS / RECEIPT)
+  return (
+    <div className="h-dvh overflow-hidden bg-[#F6F2F0] flex flex-col">
+      {renderHeader(!submittedRecord)}
+
+      <div
+        ref={scrollContainerRef}
+        className="flex-1 overflow-y-auto no-scrollbar flex flex-col justify-between"
+      >
+        <main className="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 py-4 sm:py-6">
+          {submittedRecord ? (
+            <div className="max-w-4xl mx-auto">
+              <SuccessReceipt
+                submission={submittedRecord}
+                onReset={handleReset}
+                onOpenSetup={() => setSetupModalOpen(true)}
+              />
+            </div>
+          ) : appStep === 'details' ? (() => {
+            const activeProdMeta = PRODUCT_OPTIONS.find((p) => p.id === activeCategory);
+            const activeStepNumber = activeSelectedIndex >= 0 ? activeSelectedIndex + 1 : 1;
+            const inputClass = (hasErr?: boolean) =>
+              `w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border text-sm text-[#2F2F2E] placeholder:text-stone-400 transition-all focus:outline-none focus:ring-2 focus:ring-[#efa4a9]/25 focus:bg-white ${
+                hasErr
+                  ? 'border-rose-400 bg-rose-50/40 focus:border-rose-400'
+                  : 'border-stone-200/90 bg-[#FBF9F8] hover:border-stone-300 focus:border-[#efa4a9]'
+              }`;
+            const labelClass =
+              'block text-[11px] font-semibold uppercase tracking-[0.06em] text-[#575755] mb-1.5';
+
+            let activeSummaryRange = '';
+            let activeSummaryStyle = '';
+            if (activeCategory === 'Bra') {
+              activeSummaryRange = `UB ${bra.underbustRange} cm · OB ${bra.overbustRange} cm`;
+              activeSummaryStyle = bra.braTypes.length > 0 ? bra.braTypes.join(', ') : '';
+            } else if (activeCategory === 'Panty') {
+              activeSummaryRange = `Hip ${panty.hipRange} cm`;
+              activeSummaryStyle = panty.pantyTypes.length > 0 ? panty.pantyTypes.join(', ') : '';
+            } else if (activeCategory === 'Shapewear') {
+              activeSummaryRange = `Hip ${shapewear.hipRange} cm`;
+              activeSummaryStyle =
+                shapewear.shapewearTypes.length > 0 ? shapewear.shapewearTypes.join(', ') : '';
+            } else if (activeCategory === 'Swimwear') {
+              activeSummaryRange = `${swimwear.measurementRange} cm`;
+              activeSummaryStyle =
+                swimwear.swimwearTypes.length > 0 ? swimwear.swimwearTypes.join(', ') : '';
+            } else if (activeCategory === 'Activewear') {
+              activeSummaryRange = `${activewear.measurementRange} cm`;
+              activeSummaryStyle =
+                activewear.activewearTypes.length > 0 ? activewear.activewearTypes.join(', ') : '';
+            } else if (activeCategory === 'Cycling') {
+              activeSummaryRange = `${cycling.measurementRange} cm`;
+              activeSummaryStyle =
+                cycling.cyclingTypes.length > 0 ? cycling.cyclingTypes.join(', ') : '';
+            }
+
+            return (
+              <div className="space-y-5">
+                {/* MODERN HORIZONTAL PRODUCT PROGRESS BAR */}
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-stone-200/80">
+                  <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+                    {selectedProducts.map((cat, idx) => {
+                      const isActive = activeCategory === cat;
+                      const isDone = !activeCatMissingFields(cat) && idx < activeSelectedIndex;
+                      const opt = PRODUCT_OPTIONS.find((p) => p.id === cat);
+                      return (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => {
+                            setErrors({});
+                            setActiveCategory(cat);
+                            scrollToTop();
+                          }}
+                          className={`group inline-flex items-center gap-2 pr-3 pl-1 py-1 rounded-full border text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
+                            isActive
+                              ? 'bg-[#2F2F2E] border-[#2F2F2E] text-white shadow-sm'
+                              : isDone
+                                ? 'bg-white border-[#efa4a9]/60 text-[#2F2F2E] hover:border-[#efa4a9]'
+                                : 'bg-white/80 border-stone-200/90 text-[#676765] hover:border-[#efa4a9] hover:text-[#2F2F2E]'
+                          }`}
+                        >
+                          {opt && (
+                            <span className="relative w-6 h-6 rounded-full overflow-hidden bg-[#FAF7F5] shrink-0">
+                              <img
+                                src={opt.image}
+                                alt={cat}
+                                referrerPolicy="no-referrer"
+                                className="w-full h-full object-cover"
+                              />
+                              {isDone && (
+                                <span className="absolute inset-0 bg-[#efa4a9]/85 text-white flex items-center justify-center">
+                                  <Check className="w-3.5 h-3.5 stroke-[2.75]" />
+                                </span>
+                              )}
+                            </span>
                           )}
-                        </div>
-                        <div>
-                          <label htmlFor="panty-brands" className="block text-xs font-medium text-[#2F2F2E] mb-1">
-                            Brands You Use
-                          </label>
-                          <input
-                            id="panty-brands"
-                            type="text"
-                            value={panty.brandsUsed}
-                            onChange={(e) => setPanty((p) => ({ ...p, brandsUsed: e.target.value }))}
-                            placeholder="e.g. SOIE, Jockey, Clovia"
-                            className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#efa4a9]"
-                          />
-                        </div>
-                        <div>
-                          <label htmlFor="panty-style" className="block text-xs font-medium text-[#2F2F2E] mb-1">
-                            Style Number If Known
-                          </label>
-                          <input
-                            id="panty-style"
-                            type="text"
-                            value={panty.styleNumber}
-                            onChange={(e) => setPanty((p) => ({ ...p, styleNumber: e.target.value }))}
-                            placeholder="e.g. SP2011 (Optional)"
-                            className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#efa4a9]"
-                          />
-                        </div>
-                        <MultiSelectDropdown
-                          id="panty-type"
-                          label="Panty Type"
-                          required
-                          options={PANTY_TYPE_OPTIONS}
-                          selected={panty.pantyTypes}
-                          onChange={(next) => {
-                            clearError('pantyTypes');
-                            setPanty((p) => ({ ...p, pantyTypes: next }));
-                          }}
-                          error={errors.pantyTypes}
-                        />
-                        <div className="sm:col-span-2">
-                          <MultiSelectDropdown
-                            id="panty-rise"
-                            label="Rise"
-                            required
-                            options={PANTY_RISE_OPTIONS}
-                            selected={panty.rises}
-                            onChange={(next) => {
-                              clearError('pantyRises');
-                              setPanty((p) => ({ ...p, rises: next }));
-                            }}
-                            error={errors.pantyRises}
-                          />
-                        </div>
-                        <div className="sm:col-span-2">
-                          <label htmlFor="panty-pref" className="block text-xs font-medium text-[#2F2F2E] mb-1">
-                            Preference if any
-                          </label>
-                          <input
-                            id="panty-pref"
-                            type="text"
-                            value={panty.preference}
-                            onChange={(e) => setPanty((p) => ({ ...p, preference: e.target.value }))}
-                            placeholder="e.g. seamless edges, 100% cotton gusset..."
-                            className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#efa4a9]"
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    {/* SHAPEWEAR DETAILS */}
-                    {activeCategory === 'Shapewear' && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                          <label htmlFor="sw-current-size" className="block text-xs font-medium text-[#2F2F2E] mb-1">
-                            Current Shapewear Size <span className="text-[#d45d66]">*</span>
-                          </label>
-                          <input
-                            id="sw-current-size"
-                            type="text"
-                            value={shapewear.currentSize}
-                            onChange={(e) => {
-                              clearError('shapewearCurrentSize');
-                              setShapewear((p) => ({ ...p, currentSize: e.target.value }));
-                            }}
-                            placeholder="e.g. M, L, XL"
-                            className={`w-full min-h-[42px] px-3 py-2 rounded-lg border text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#efa4a9] ${
-                              errors.shapewearCurrentSize ? 'border-rose-400' : 'border-stone-300'
-                            }`}
-                          />
-                          {errors.shapewearCurrentSize && (
-                            <p className="mt-1 text-xs text-rose-600">
-                              {errors.shapewearCurrentSize}
-                            </p>
-                          )}
-                        </div>
-                        <div>
-                          <label htmlFor="sw-brands" className="block text-xs font-medium text-[#2F2F2E] mb-1">
-                            Brands You Use
-                          </label>
-                          <input
-                            id="sw-brands"
-                            type="text"
-                            value={shapewear.brandsUsed}
-                            onChange={(e) =>
-                              setShapewear((p) => ({ ...p, brandsUsed: e.target.value }))
-                            }
-                            placeholder="e.g. SOIE, Spanx, Wacoal"
-                            className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#efa4a9]"
-                          />
-                        </div>
-                        <div>
-                          <label htmlFor="sw-style" className="block text-xs font-medium text-[#2F2F2E] mb-1">
-                            Style Number If Known
-                          </label>
-                          <input
-                            id="sw-style"
-                            type="text"
-                            value={shapewear.styleNumber}
-                            onChange={(e) =>
-                              setShapewear((p) => ({ ...p, styleNumber: e.target.value }))
-                            }
-                            placeholder="e.g. SW301 (Optional)"
-                            className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#efa4a9]"
-                          />
-                        </div>
-                        <MultiSelectDropdown
-                          id="sw-type"
-                          label="Type"
-                          required
-                          options={SHAPEWEAR_TYPE_OPTIONS}
-                          selected={shapewear.shapewearTypes}
-                          onChange={(next) => {
-                            clearError('shapewearTypes');
-                            setShapewear((p) => ({ ...p, shapewearTypes: next }));
-                          }}
-                          error={errors.shapewearTypes}
-                        />
-                        <div className="sm:col-span-2">
-                          <label htmlFor="sw-pref" className="block text-xs font-medium text-[#2F2F2E] mb-1">
-                            Preference if any
-                          </label>
-                          <input
-                            id="sw-pref"
-                            type="text"
-                            value={shapewear.preference}
-                            onChange={(e) =>
-                              setShapewear((p) => ({ ...p, preference: e.target.value }))
-                            }
-                            placeholder="e.g. saree silhouette, tummy cinch, breathable..."
-                            className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#efa4a9]"
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    {/* SWIMWEAR DETAILS */}
-                    {activeCategory === 'Swimwear' && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                          <label htmlFor="swim-current-size" className="block text-xs font-medium text-[#2F2F2E] mb-1">
-                            Current Swimwear Size <span className="text-[#d45d66]">*</span>
-                          </label>
-                          <input
-                            id="swim-current-size"
-                            type="text"
-                            value={swimwear.currentSize}
-                            onChange={(e) => {
-                              clearError('swimCurrentSize');
-                              setSwimwear((p) => ({ ...p, currentSize: e.target.value }));
-                            }}
-                            placeholder="e.g. S, M, L, XL"
-                            className={`w-full min-h-[42px] px-3 py-2 rounded-lg border text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#efa4a9] ${
-                              errors.swimCurrentSize ? 'border-rose-400' : 'border-stone-300'
-                            }`}
-                          />
-                          {errors.swimCurrentSize && (
-                            <p className="mt-1 text-xs text-rose-600">{errors.swimCurrentSize}</p>
-                          )}
-                        </div>
-                        <div>
-                          <label htmlFor="swim-brands" className="block text-xs font-medium text-[#2F2F2E] mb-1">
-                            Brands You Use
-                          </label>
-                          <input
-                            id="swim-brands"
-                            type="text"
-                            value={swimwear.brandsUsed}
-                            onChange={(e) =>
-                              setSwimwear((p) => ({ ...p, brandsUsed: e.target.value }))
-                            }
-                            placeholder="e.g. SOIE, Speedo, Marks & Spencer"
-                            className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#efa4a9]"
-                          />
-                        </div>
-                        <div>
-                          <label htmlFor="swim-style" className="block text-xs font-medium text-[#2F2F2E] mb-1">
-                            Style Number If Known
-                          </label>
-                          <input
-                            id="swim-style"
-                            type="text"
-                            value={swimwear.styleNumber}
-                            onChange={(e) =>
-                              setSwimwear((p) => ({ ...p, styleNumber: e.target.value }))
-                            }
-                            placeholder="e.g. SM401 (Optional)"
-                            className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#efa4a9]"
-                          />
-                        </div>
-                        <MultiSelectDropdown
-                          id="swim-type"
-                          label="Swimwear Type"
-                          required
-                          options={SWIMWEAR_TYPE_OPTIONS}
-                          selected={swimwear.swimwearTypes}
-                          onChange={(next) => {
-                            clearError('swimTypes');
-                            setSwimwear((p) => ({ ...p, swimwearTypes: next }));
-                          }}
-                          error={errors.swimTypes}
-                        />
-                        <div className="sm:col-span-2">
-                          <label htmlFor="swim-pref" className="block text-xs font-medium text-[#2F2F2E] mb-1">
-                            Preference if any
-                          </label>
-                          <input
-                            id="swim-pref"
-                            type="text"
-                            value={swimwear.preference}
-                            onChange={(e) =>
-                              setSwimwear((p) => ({ ...p, preference: e.target.value }))
-                            }
-                            placeholder="e.g. chlorine-resistant fabric, removable pads..."
-                            className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#efa4a9]"
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    {/* ACTIVEWEAR DETAILS */}
-                    {activeCategory === 'Activewear' && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                          <label htmlFor="act-current-size" className="block text-xs font-medium text-[#2F2F2E] mb-1">
-                            Current Activewear Size
-                          </label>
-                          <input
-                            id="act-current-size"
-                            type="text"
-                            value={activewear.currentSize}
-                            onChange={(e) =>
-                              setActivewear((p) => ({ ...p, currentSize: e.target.value }))
-                            }
-                            placeholder="e.g. S, M, L, XL"
-                            className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#efa4a9]"
-                          />
-                        </div>
-                        <div>
-                          <label htmlFor="act-brands" className="block text-xs font-medium text-[#2F2F2E] mb-1">
-                            Brands You Use
-                          </label>
-                          <input
-                            id="act-brands"
-                            type="text"
-                            value={activewear.brandsUsed}
-                            onChange={(e) =>
-                              setActivewear((p) => ({ ...p, brandsUsed: e.target.value }))
-                            }
-                            placeholder="e.g. SOIE, Nike, Blissclub"
-                            className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#efa4a9]"
-                          />
-                        </div>
-                        <div>
-                          <label htmlFor="act-style" className="block text-xs font-medium text-[#2F2F2E] mb-1">
-                            Style Number If Known
-                          </label>
-                          <input
-                            id="act-style"
-                            type="text"
-                            value={activewear.styleNumber}
-                            onChange={(e) =>
-                              setActivewear((p) => ({ ...p, styleNumber: e.target.value }))
-                            }
-                            placeholder="e.g. AW502 (Optional)"
-                            className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#efa4a9]"
-                          />
-                        </div>
-                        <MultiSelectDropdown
-                          id="act-type"
-                          label="Activewear Type"
-                          required
-                          options={ACTIVEWEAR_TYPE_OPTIONS}
-                          selected={activewear.activewearTypes}
-                          onChange={(next) => {
-                            clearError('activeTypes');
-                            setActivewear((p) => ({ ...p, activewearTypes: next }));
-                          }}
-                          error={errors.activeTypes}
-                        />
-                        <div className="sm:col-span-2">
-                          <label htmlFor="act-pref" className="block text-xs font-medium text-[#2F2F2E] mb-1">
-                            Preference if any
-                          </label>
-                          <input
-                            id="act-pref"
-                            type="text"
-                            value={activewear.preference}
-                            onChange={(e) =>
-                              setActivewear((p) => ({ ...p, preference: e.target.value }))
-                            }
-                            placeholder="e.g. phone pockets, squat-proof, moisture-wicking..."
-                            className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#efa4a9]"
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    {/* CYCLING DETAILS */}
-                    {activeCategory === 'Cycling' && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                          <label htmlFor="cyc-current-size" className="block text-xs font-medium text-[#2F2F2E] mb-1">
-                            Current Cycling Size
-                          </label>
-                          <input
-                            id="cyc-current-size"
-                            type="text"
-                            value={cycling.currentSize}
-                            onChange={(e) =>
-                              setCycling((p) => ({ ...p, currentSize: e.target.value }))
-                            }
-                            placeholder="e.g. S, M, L, XL"
-                            className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#efa4a9]"
-                          />
-                        </div>
-                        <div>
-                          <label htmlFor="cyc-brands" className="block text-xs font-medium text-[#2F2F2E] mb-1">
-                            Brands You Use
-                          </label>
-                          <input
-                            id="cyc-brands"
-                            type="text"
-                            value={cycling.brandsUsed}
-                            onChange={(e) =>
-                              setCycling((p) => ({ ...p, brandsUsed: e.target.value }))
-                            }
-                            placeholder="e.g. SOIE, Decathlon, Rapha"
-                            className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#efa4a9]"
-                          />
-                        </div>
-                        <div>
-                          <label htmlFor="cyc-style" className="block text-xs font-medium text-[#2F2F2E] mb-1">
-                            Style Number If Known
-                          </label>
-                          <input
-                            id="cyc-style"
-                            type="text"
-                            value={cycling.styleNumber}
-                            onChange={(e) =>
-                              setCycling((p) => ({ ...p, styleNumber: e.target.value }))
-                            }
-                            placeholder="e.g. CY601 (Optional)"
-                            className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#efa4a9]"
-                          />
-                        </div>
-                        <MultiSelectDropdown
-                          id="cyc-type"
-                          label="Cycling Apparel Type"
-                          required
-                          options={CYCLING_TYPE_OPTIONS}
-                          selected={cycling.cyclingTypes}
-                          onChange={(next) => {
-                            clearError('cycTypes');
-                            setCycling((p) => ({ ...p, cyclingTypes: next }));
-                          }}
-                          error={errors.cycTypes}
-                        />
-                        <div className="sm:col-span-2">
-                          <label htmlFor="cyc-pref" className="block text-xs font-medium text-[#2F2F2E] mb-1">
-                            Preference if any
-                          </label>
-                          <input
-                            id="cyc-pref"
-                            type="text"
-                            value={cycling.preference}
-                            onChange={(e) =>
-                              setCycling((p) => ({ ...p, preference: e.target.value }))
-                            }
-                            placeholder="e.g. silicone leg grippers, anti-chafe seams..."
-                            className="w-full min-h-[42px] px-3 py-2 rounded-lg border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#efa4a9]"
-                          />
-                        </div>
-                      </div>
-                    )}
+                          <span>
+                            {idx + 1}. {cat}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAppStep('products');
+                      scrollToTop();
+                    }}
+                    className="text-xs font-semibold text-[#676765] hover:text-[#2F2F2E] underline underline-offset-4 whitespace-nowrap transition-colors"
+                  >
+                    Change Products
+                  </button>
+                </div>
 
-                  {/* 2. ENTER YOUR MEASUREMENTS SECOND */}
-                  <div className="pt-5 border-t border-stone-200/80 space-y-5">
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
-                        <h1 className="font-editorial text-2xl sm:text-[28px] font-semibold text-[#2F2F2E] leading-tight">
-                          Enter Your Measurements
+                {/* 2-COLUMN MODERN BOUTIQUE FIT STUDIO */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
+                  {/* LEFT COLUMN: STYLE PREFERENCES + MEASUREMENTS */}
+                  <section className="lg:col-span-7 bg-white rounded-3xl border border-stone-200/80 shadow-[0_2px_20px_-6px_rgba(47,47,46,0.06)] overflow-hidden">
+                    {/* Editorial Category Header Band */}
+                    <div className="px-5 sm:px-7 py-5 border-b border-stone-100 bg-gradient-to-r from-[#FAF7F5] via-white to-white flex items-center gap-4">
+                      {activeProdMeta && (
+                        <div className="w-16 h-16 sm:w-[74px] sm:h-[74px] rounded-2xl overflow-hidden bg-[#FAF7F5] border border-stone-200/70 shrink-0 shadow-xs">
+                          <img
+                            src={activeProdMeta.image}
+                            alt={`${activeCategory} studio photograph`}
+                            loading="eager"
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#c7757b]">
+                          Product {activeStepNumber} of {selectedProducts.length}
+                          <span className="mx-1.5 text-stone-300">·</span>
+                          <span className="text-[#676765]">Fields marked * required</span>
+                        </div>
+                        <h1 className="font-editorial text-2xl sm:text-[32px] font-semibold text-[#2F2F2E] leading-tight mt-0.5">
+                          {activeCategory} Details &amp; Style Preferences
                         </h1>
-                        <p className="text-xs text-[#676765] mt-0.5">
-                          {activeCategory} Size Calculator · Slide or tap exact SOIE range
-                        </p>
-                      </div>
-
-                      {/* Inches | cm Segmented Toggle */}
-                      <div
-                        className="inline-flex items-center p-1 rounded-lg bg-[#F6F2F0] border border-stone-200 shrink-0"
-                        role="group"
-                        aria-label="Measurement unit"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => setUnit('in')}
-                          className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
-                            unit === 'in'
-                              ? 'bg-[#676765] text-white shadow-xs'
-                              : 'text-[#676765] hover:text-[#2F2F2E]'
-                          }`}
-                        >
-                          Inches
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setUnit('cm')}
-                          className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
-                            unit === 'cm'
-                              ? 'bg-[#676765] text-white shadow-xs'
-                              : 'text-[#676765] hover:text-[#2F2F2E]'
-                          }`}
-                        >
-                          cm
-                        </button>
+                        {activeProdMeta && (
+                          <p className="text-xs text-[#676765] mt-0.5">{activeProdMeta.description}</p>
+                        )}
                       </div>
                     </div>
 
-                    {/* Category Measuring Guide Image + Sliders */}
-                    <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
-                      <div className="md:col-span-5">
-                        <CategoryGuideCard
-                          key={activeCategory}
-                          activeCategory={activeCategory}
-                          braFocusZone={braFocusZone}
-                          onChangeBraZone={setBraFocusZone}
-                        />
+                    <div className="p-5 sm:p-7 space-y-8">
+                      {/* 01. DETAILS & STYLE PREFERENCES FIRST */}
+                      <div className="space-y-5">
+                        <div className="flex items-center gap-2.5">
+                          <span className="text-[11px] font-bold tabular-nums text-[#c7757b] tracking-widest">
+                            01
+                          </span>
+                          <h2 className="text-xs font-bold uppercase tracking-[0.1em] text-[#2F2F2E]">
+                            Style &amp; Fit Profile
+                          </h2>
+                          <span className="flex-1 h-px bg-stone-200/70" />
+                        </div>
+
+                        {/* BRA DETAILS */}
+                        {activeCategory === 'Bra' && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                              <label htmlFor="bra-current-size" className={labelClass}>
+                                Current Bra Size
+                              </label>
+                              <input
+                                id="bra-current-size"
+                                type="text"
+                                value={bra.currentSize}
+                                onChange={(e) =>
+                                  setBra((p) => ({ ...p, currentSize: e.target.value }))
+                                }
+                                placeholder="e.g. 34B or 36C"
+                                className={inputClass()}
+                              />
+                            </div>
+                            <div>
+                              <label htmlFor="bra-brands" className={labelClass}>
+                                Brands You Use <span className="text-[#d45d66]">*</span>
+                              </label>
+                              <input
+                                id="bra-brands"
+                                type="text"
+                                value={bra.brandsUsed}
+                                onChange={(e) => {
+                                  clearError('braBrands');
+                                  setBra((p) => ({ ...p, brandsUsed: e.target.value }));
+                                }}
+                                placeholder="e.g. SOIE, Enamor, Triumph"
+                                className={inputClass(Boolean(errors.braBrands))}
+                              />
+                              {errors.braBrands && (
+                                <p className="mt-1 text-xs text-rose-600">{errors.braBrands}</p>
+                              )}
+                            </div>
+                            <div>
+                              <label htmlFor="bra-style" className={labelClass}>
+                                Style Number If Known
+                              </label>
+                              <input
+                                id="bra-style"
+                                type="text"
+                                value={bra.styleNumber}
+                                onChange={(e) =>
+                                  setBra((p) => ({ ...p, styleNumber: e.target.value }))
+                                }
+                                placeholder="e.g. SB1029 (Optional)"
+                                className={inputClass()}
+                              />
+                            </div>
+                            <MultiSelectDropdown
+                              id="bra-type"
+                              label="Bra Type"
+                              options={BRA_TYPE_OPTIONS}
+                              selected={bra.braTypes}
+                              onChange={(next) => setBra((p) => ({ ...p, braTypes: next }))}
+                            />
+                            <div>
+                              <label htmlFor="bra-padding" className={labelClass}>
+                                Padding
+                              </label>
+                              <select
+                                id="bra-padding"
+                                value={bra.padding}
+                                onChange={(e) =>
+                                  setBra((p) => ({ ...p, padding: e.target.value }))
+                                }
+                                className={inputClass()}
+                              >
+                                <option value="">Select the Option</option>
+                                {BRA_PADDING_OPTIONS.map((opt) => (
+                                  <option key={opt} value={opt}>
+                                    {opt}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <div>
+                              <label htmlFor="bra-wire" className={labelClass}>
+                                Wire
+                              </label>
+                              <select
+                                id="bra-wire"
+                                value={bra.wire}
+                                onChange={(e) =>
+                                  setBra((p) => ({ ...p, wire: e.target.value }))
+                                }
+                                className={inputClass()}
+                              >
+                                <option value="">Select the Option</option>
+                                {BRA_WIRE_OPTIONS.map((opt) => (
+                                  <option key={opt} value={opt}>
+                                    {opt}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <div className="sm:col-span-2">
+                              <label htmlFor="bra-pref" className={labelClass}>
+                                Preference if any
+                              </label>
+                              <input
+                                id="bra-pref"
+                                type="text"
+                                value={bra.preference}
+                                onChange={(e) =>
+                                  setBra((p) => ({ ...p, preference: e.target.value }))
+                                }
+                                placeholder="e.g. cotton cups, full support, daily comfort..."
+                                className={inputClass()}
+                              />
+                            </div>
+                          </div>
+                        )}
+
+                        {/* PANTY DETAILS */}
+                        {activeCategory === 'Panty' && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                              <label htmlFor="panty-current-size" className={labelClass}>
+                                Current Panty Size <span className="text-[#d45d66]">*</span>
+                              </label>
+                              <input
+                                id="panty-current-size"
+                                type="text"
+                                value={panty.currentSize}
+                                onChange={(e) => {
+                                  clearError('pantyCurrentSize');
+                                  setPanty((p) => ({ ...p, currentSize: e.target.value }));
+                                }}
+                                placeholder="e.g. S, M, L, XL"
+                                className={inputClass(Boolean(errors.pantyCurrentSize))}
+                              />
+                              {errors.pantyCurrentSize && (
+                                <p className="mt-1 text-xs text-rose-600">
+                                  {errors.pantyCurrentSize}
+                                </p>
+                              )}
+                            </div>
+                            <div>
+                              <label htmlFor="panty-brands" className={labelClass}>
+                                Brands You Use <span className="text-[#d45d66]">*</span>
+                              </label>
+                              <input
+                                id="panty-brands"
+                                type="text"
+                                value={panty.brandsUsed}
+                                onChange={(e) => {
+                                  clearError('pantyBrands');
+                                  setPanty((p) => ({ ...p, brandsUsed: e.target.value }));
+                                }}
+                                placeholder="e.g. SOIE, Jockey, Clovia"
+                                className={inputClass(Boolean(errors.pantyBrands))}
+                              />
+                              {errors.pantyBrands && (
+                                <p className="mt-1 text-xs text-rose-600">{errors.pantyBrands}</p>
+                              )}
+                            </div>
+                            <div>
+                              <label htmlFor="panty-style" className={labelClass}>
+                                Style Number If Known
+                              </label>
+                              <input
+                                id="panty-style"
+                                type="text"
+                                value={panty.styleNumber}
+                                onChange={(e) =>
+                                  setPanty((p) => ({ ...p, styleNumber: e.target.value }))
+                                }
+                                placeholder="e.g. SP2011 (Optional)"
+                                className={inputClass()}
+                              />
+                            </div>
+                            <MultiSelectDropdown
+                              id="panty-type"
+                              label="Panty Type"
+                              required
+                              options={PANTY_TYPE_OPTIONS}
+                              selected={panty.pantyTypes}
+                              onChange={(next) => {
+                                clearError('pantyTypes');
+                                setPanty((p) => ({ ...p, pantyTypes: next }));
+                              }}
+                              error={errors.pantyTypes}
+                            />
+                            <div className="sm:col-span-2">
+                              <MultiSelectDropdown
+                                id="panty-rise"
+                                label="Rise"
+                                required
+                                options={PANTY_RISE_OPTIONS}
+                                selected={panty.rises}
+                                onChange={(next) => {
+                                  clearError('pantyRises');
+                                  setPanty((p) => ({ ...p, rises: next }));
+                                }}
+                                error={errors.pantyRises}
+                              />
+                            </div>
+                            <div className="sm:col-span-2">
+                              <label htmlFor="panty-pref" className={labelClass}>
+                                Preference if any
+                              </label>
+                              <input
+                                id="panty-pref"
+                                type="text"
+                                value={panty.preference}
+                                onChange={(e) =>
+                                  setPanty((p) => ({ ...p, preference: e.target.value }))
+                                }
+                                placeholder="e.g. seamless edges, 100% cotton gusset..."
+                                className={inputClass()}
+                              />
+                            </div>
+                          </div>
+                        )}
+
+                        {/* SHAPEWEAR DETAILS */}
+                        {activeCategory === 'Shapewear' && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                              <label htmlFor="sw-current-size" className={labelClass}>
+                                Current Shapewear Size <span className="text-[#d45d66]">*</span>
+                              </label>
+                              <input
+                                id="sw-current-size"
+                                type="text"
+                                value={shapewear.currentSize}
+                                onChange={(e) => {
+                                  clearError('shapewearCurrentSize');
+                                  setShapewear((p) => ({ ...p, currentSize: e.target.value }));
+                                }}
+                                placeholder="e.g. M, L, XL"
+                                className={inputClass(Boolean(errors.shapewearCurrentSize))}
+                              />
+                              {errors.shapewearCurrentSize && (
+                                <p className="mt-1 text-xs text-rose-600">
+                                  {errors.shapewearCurrentSize}
+                                </p>
+                              )}
+                            </div>
+                            <div>
+                              <label htmlFor="sw-brands" className={labelClass}>
+                                Brands You Use <span className="text-[#d45d66]">*</span>
+                              </label>
+                              <input
+                                id="sw-brands"
+                                type="text"
+                                value={shapewear.brandsUsed}
+                                onChange={(e) => {
+                                  clearError('shapewearBrands');
+                                  setShapewear((p) => ({ ...p, brandsUsed: e.target.value }));
+                                }}
+                                placeholder="e.g. SOIE, Spanx, Wacoal"
+                                className={inputClass(Boolean(errors.shapewearBrands))}
+                              />
+                              {errors.shapewearBrands && (
+                                <p className="mt-1 text-xs text-rose-600">
+                                  {errors.shapewearBrands}
+                                </p>
+                              )}
+                            </div>
+                            <div>
+                              <label htmlFor="sw-style" className={labelClass}>
+                                Style Number If Known
+                              </label>
+                              <input
+                                id="sw-style"
+                                type="text"
+                                value={shapewear.styleNumber}
+                                onChange={(e) =>
+                                  setShapewear((p) => ({ ...p, styleNumber: e.target.value }))
+                                }
+                                placeholder="e.g. SW301 (Optional)"
+                                className={inputClass()}
+                              />
+                            </div>
+                            <MultiSelectDropdown
+                              id="sw-type"
+                              label="Type"
+                              required
+                              options={SHAPEWEAR_TYPE_OPTIONS}
+                              selected={shapewear.shapewearTypes}
+                              onChange={(next) => {
+                                clearError('shapewearTypes');
+                                setShapewear((p) => ({ ...p, shapewearTypes: next }));
+                              }}
+                              error={errors.shapewearTypes}
+                            />
+                            <div className="sm:col-span-2">
+                              <label htmlFor="sw-pref" className={labelClass}>
+                                Preference if any
+                              </label>
+                              <input
+                                id="sw-pref"
+                                type="text"
+                                value={shapewear.preference}
+                                onChange={(e) =>
+                                  setShapewear((p) => ({ ...p, preference: e.target.value }))
+                                }
+                                placeholder="e.g. saree silhouette, tummy cinch, breathable..."
+                                className={inputClass()}
+                              />
+                            </div>
+                          </div>
+                        )}
+
+                        {/* SWIMWEAR DETAILS */}
+                        {activeCategory === 'Swimwear' && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                              <label htmlFor="swim-current-size" className={labelClass}>
+                                Current Swimwear Size <span className="text-[#d45d66]">*</span>
+                              </label>
+                              <input
+                                id="swim-current-size"
+                                type="text"
+                                value={swimwear.currentSize}
+                                onChange={(e) => {
+                                  clearError('swimCurrentSize');
+                                  setSwimwear((p) => ({ ...p, currentSize: e.target.value }));
+                                }}
+                                placeholder="e.g. S, M, L, XL"
+                                className={inputClass(Boolean(errors.swimCurrentSize))}
+                              />
+                              {errors.swimCurrentSize && (
+                                <p className="mt-1 text-xs text-rose-600">
+                                  {errors.swimCurrentSize}
+                                </p>
+                              )}
+                            </div>
+                            <div>
+                              <label htmlFor="swim-brands" className={labelClass}>
+                                Brands You Use <span className="text-[#d45d66]">*</span>
+                              </label>
+                              <input
+                                id="swim-brands"
+                                type="text"
+                                value={swimwear.brandsUsed}
+                                onChange={(e) => {
+                                  clearError('swimBrands');
+                                  setSwimwear((p) => ({ ...p, brandsUsed: e.target.value }));
+                                }}
+                                placeholder="e.g. SOIE, Speedo, Marks & Spencer"
+                                className={inputClass(Boolean(errors.swimBrands))}
+                              />
+                              {errors.swimBrands && (
+                                <p className="mt-1 text-xs text-rose-600">{errors.swimBrands}</p>
+                              )}
+                            </div>
+                            <div>
+                              <label htmlFor="swim-style" className={labelClass}>
+                                Style Number If Known
+                              </label>
+                              <input
+                                id="swim-style"
+                                type="text"
+                                value={swimwear.styleNumber}
+                                onChange={(e) =>
+                                  setSwimwear((p) => ({ ...p, styleNumber: e.target.value }))
+                                }
+                                placeholder="e.g. SM401 (Optional)"
+                                className={inputClass()}
+                              />
+                            </div>
+                            <MultiSelectDropdown
+                              id="swim-type"
+                              label="Swimwear Type"
+                              required
+                              options={SWIMWEAR_TYPE_OPTIONS}
+                              selected={swimwear.swimwearTypes}
+                              onChange={(next) => {
+                                clearError('swimTypes');
+                                setSwimwear((p) => ({ ...p, swimwearTypes: next }));
+                              }}
+                              error={errors.swimTypes}
+                            />
+                            <div className="sm:col-span-2">
+                              <label htmlFor="swim-pref" className={labelClass}>
+                                Preference if any
+                              </label>
+                              <input
+                                id="swim-pref"
+                                type="text"
+                                value={swimwear.preference}
+                                onChange={(e) =>
+                                  setSwimwear((p) => ({ ...p, preference: e.target.value }))
+                                }
+                                placeholder="e.g. chlorine-resistant fabric, removable pads..."
+                                className={inputClass()}
+                              />
+                            </div>
+                          </div>
+                        )}
+
+                        {/* ACTIVEWEAR DETAILS */}
+                        {activeCategory === 'Activewear' && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                              <label htmlFor="act-current-size" className={labelClass}>
+                                Current Activewear Size
+                              </label>
+                              <input
+                                id="act-current-size"
+                                type="text"
+                                value={activewear.currentSize}
+                                onChange={(e) =>
+                                  setActivewear((p) => ({ ...p, currentSize: e.target.value }))
+                                }
+                                placeholder="e.g. S, M, L, XL"
+                                className={inputClass()}
+                              />
+                            </div>
+                            <div>
+                              <label htmlFor="act-brands" className={labelClass}>
+                                Brands You Use <span className="text-[#d45d66]">*</span>
+                              </label>
+                              <input
+                                id="act-brands"
+                                type="text"
+                                value={activewear.brandsUsed}
+                                onChange={(e) => {
+                                  clearError('activeBrands');
+                                  setActivewear((p) => ({ ...p, brandsUsed: e.target.value }));
+                                }}
+                                placeholder="e.g. SOIE, Nike, Blissclub"
+                                className={inputClass(Boolean(errors.activeBrands))}
+                              />
+                              {errors.activeBrands && (
+                                <p className="mt-1 text-xs text-rose-600">{errors.activeBrands}</p>
+                              )}
+                            </div>
+                            <div>
+                              <label htmlFor="act-style" className={labelClass}>
+                                Style Number If Known
+                              </label>
+                              <input
+                                id="act-style"
+                                type="text"
+                                value={activewear.styleNumber}
+                                onChange={(e) =>
+                                  setActivewear((p) => ({ ...p, styleNumber: e.target.value }))
+                                }
+                                placeholder="e.g. AW502 (Optional)"
+                                className={inputClass()}
+                              />
+                            </div>
+                            <MultiSelectDropdown
+                              id="act-type"
+                              label="Activewear Type"
+                              required
+                              options={ACTIVEWEAR_TYPE_OPTIONS}
+                              selected={activewear.activewearTypes}
+                              onChange={(next) => {
+                                clearError('activeTypes');
+                                setActivewear((p) => ({ ...p, activewearTypes: next }));
+                              }}
+                              error={errors.activeTypes}
+                            />
+                            <div className="sm:col-span-2">
+                              <label htmlFor="act-pref" className={labelClass}>
+                                Preference if any
+                              </label>
+                              <input
+                                id="act-pref"
+                                type="text"
+                                value={activewear.preference}
+                                onChange={(e) =>
+                                  setActivewear((p) => ({ ...p, preference: e.target.value }))
+                                }
+                                placeholder="e.g. phone pockets, squat-proof, moisture-wicking..."
+                                className={inputClass()}
+                              />
+                            </div>
+                          </div>
+                        )}
+
+                        {/* CYCLING DETAILS */}
+                        {activeCategory === 'Cycling' && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                              <label htmlFor="cyc-current-size" className={labelClass}>
+                                Current Cycling Size
+                              </label>
+                              <input
+                                id="cyc-current-size"
+                                type="text"
+                                value={cycling.currentSize}
+                                onChange={(e) =>
+                                  setCycling((p) => ({ ...p, currentSize: e.target.value }))
+                                }
+                                placeholder="e.g. S, M, L, XL"
+                                className={inputClass()}
+                              />
+                            </div>
+                            <div>
+                              <label htmlFor="cyc-brands" className={labelClass}>
+                                Brands You Use <span className="text-[#d45d66]">*</span>
+                              </label>
+                              <input
+                                id="cyc-brands"
+                                type="text"
+                                value={cycling.brandsUsed}
+                                onChange={(e) => {
+                                  clearError('cycBrands');
+                                  setCycling((p) => ({ ...p, brandsUsed: e.target.value }));
+                                }}
+                                placeholder="e.g. SOIE, Decathlon, Rapha"
+                                className={inputClass(Boolean(errors.cycBrands))}
+                              />
+                              {errors.cycBrands && (
+                                <p className="mt-1 text-xs text-rose-600">{errors.cycBrands}</p>
+                              )}
+                            </div>
+                            <div>
+                              <label htmlFor="cyc-style" className={labelClass}>
+                                Style Number If Known
+                              </label>
+                              <input
+                                id="cyc-style"
+                                type="text"
+                                value={cycling.styleNumber}
+                                onChange={(e) =>
+                                  setCycling((p) => ({ ...p, styleNumber: e.target.value }))
+                                }
+                                placeholder="e.g. CY601 (Optional)"
+                                className={inputClass()}
+                              />
+                            </div>
+                            <MultiSelectDropdown
+                              id="cyc-type"
+                              label="Cycling Apparel Type"
+                              required
+                              options={CYCLING_TYPE_OPTIONS}
+                              selected={cycling.cyclingTypes}
+                              onChange={(next) => {
+                                clearError('cycTypes');
+                                setCycling((p) => ({ ...p, cyclingTypes: next }));
+                              }}
+                              error={errors.cycTypes}
+                            />
+                            <div className="sm:col-span-2">
+                              <label htmlFor="cyc-pref" className={labelClass}>
+                                Preference if any
+                              </label>
+                              <input
+                                id="cyc-pref"
+                                type="text"
+                                value={cycling.preference}
+                                onChange={(e) =>
+                                  setCycling((p) => ({ ...p, preference: e.target.value }))
+                                }
+                                placeholder="e.g. silicone leg grippers, anti-chafe seams..."
+                                className={inputClass()}
+                              />
+                            </div>
+                          </div>
+                        )}
                       </div>
 
-                      <div className="md:col-span-7 space-y-5">
+                      {/* 02. ENTER YOUR MEASUREMENTS SECOND */}
+                      <div className="space-y-5">
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                            <span className="text-[11px] font-bold tabular-nums text-[#c7757b] tracking-widest">
+                              02
+                            </span>
+                            <h2 className="text-xs font-bold uppercase tracking-[0.1em] text-[#2F2F2E] whitespace-nowrap">
+                              Enter Your Measurements
+                            </h2>
+                            <span className="flex-1 h-px bg-stone-200/70" />
+                          </div>
+
+                          {/* Inches | cm Segmented Toggle */}
+                          <div
+                            className="inline-flex items-center p-0.5 rounded-lg bg-[#F6F2F0] shrink-0"
+                            role="group"
+                            aria-label="Measurement unit"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setUnit('in')}
+                              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all whitespace-nowrap ${
+                                unit === 'in'
+                                  ? 'bg-white text-[#2F2F2E] shadow-xs'
+                                  : 'text-[#676765] hover:text-[#2F2F2E]'
+                              }`}
+                            >
+                              Inches
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setUnit('cm')}
+                              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all whitespace-nowrap ${
+                                unit === 'cm'
+                                  ? 'bg-white text-[#2F2F2E] shadow-xs'
+                                  : 'text-[#676765] hover:text-[#2F2F2E]'
+                              }`}
+                            >
+                              cm
+                            </button>
+                          </div>
+                        </div>
+
+                        <p className="text-xs text-[#676765] -mt-2">
+                          Slide smoothly or tap an exact SOIE cm bracket below
+                        </p>
+
+                        <div className="space-y-5">
                         {activeCategory === 'Bra' && (
                           <>
                             {renderSliderControl({
@@ -1733,11 +2049,11 @@ export default function App() {
                                     type="button"
                                     aria-pressed={active}
                                     onClick={() => handleTapUnderbustRange(opt.range, opt.band)}
-                                    className={`min-h-[44px] px-2 py-2 rounded-lg border text-center transition-all flex flex-col items-center justify-center ${
-                                      active
-                                        ? 'bg-[#efa4a9] border-[#e59298] text-white shadow-xs'
-                                        : 'bg-white border-stone-200 hover:border-[#efa4a9] text-[#2F2F2E]'
-                                    }`}
+                                      className={`min-h-[44px] px-2 py-2 rounded-xl border text-center transition-all flex flex-col items-center justify-center ${
+                                        active
+                                          ? 'bg-[#efa4a9] border-[#e59298] text-white shadow-sm'
+                                          : 'bg-[#FBF9F8] border-stone-200/90 hover:bg-white hover:border-[#efa4a9] text-[#2F2F2E]'
+                                      }`}
                                   >
                                     <span className="text-xs font-semibold tabular-nums">
                                       {opt.range}
@@ -1773,11 +2089,11 @@ export default function App() {
                                     type="button"
                                     aria-pressed={active}
                                     onClick={() => handleTapOverbustRange(opt.range, opt.cup)}
-                                    className={`min-h-[44px] px-2 py-2 rounded-lg border text-center transition-all flex flex-col items-center justify-center ${
-                                      active
-                                        ? 'bg-[#efa4a9] border-[#e59298] text-white shadow-xs'
-                                        : 'bg-white border-stone-200 hover:border-[#efa4a9] text-[#2F2F2E]'
-                                    }`}
+                                      className={`min-h-[44px] px-2 py-2 rounded-xl border text-center transition-all flex flex-col items-center justify-center ${
+                                        active
+                                          ? 'bg-[#efa4a9] border-[#e59298] text-white shadow-sm'
+                                          : 'bg-[#FBF9F8] border-stone-200/90 hover:bg-white hover:border-[#efa4a9] text-[#2F2F2E]'
+                                      }`}
                                   >
                                     <span className="text-xs font-semibold tabular-nums">
                                       {opt.range}
@@ -1829,11 +2145,11 @@ export default function App() {
                                         recommendedSize: opt.size,
                                       }));
                                     }}
-                                    className={`min-h-[46px] px-2 py-2 rounded-lg border text-center transition-all flex flex-col items-center justify-center ${
-                                      active
-                                        ? 'bg-[#efa4a9] border-[#e59298] text-white shadow-xs'
-                                        : 'bg-white border-stone-200 hover:border-[#efa4a9] text-[#2F2F2E]'
-                                    }`}
+                                      className={`min-h-[46px] px-2 py-2 rounded-xl border text-center transition-all flex flex-col items-center justify-center ${
+                                        active
+                                          ? 'bg-[#efa4a9] border-[#e59298] text-white shadow-sm'
+                                          : 'bg-[#FBF9F8] border-stone-200/90 hover:bg-white hover:border-[#efa4a9] text-[#2F2F2E]'
+                                      }`}
                                   >
                                     <span className="text-xs font-semibold tabular-nums">
                                       {opt.range}
@@ -1882,11 +2198,11 @@ export default function App() {
                                         recommendedSize: opt.size,
                                       }));
                                     }}
-                                    className={`min-h-[46px] px-2 py-2 rounded-lg border text-center transition-all flex flex-col items-center justify-center ${
-                                      active
-                                        ? 'bg-[#efa4a9] border-[#e59298] text-white shadow-xs'
-                                        : 'bg-white border-stone-200 hover:border-[#efa4a9] text-[#2F2F2E]'
-                                    }`}
+                                      className={`min-h-[46px] px-2 py-2 rounded-xl border text-center transition-all flex flex-col items-center justify-center ${
+                                        active
+                                          ? 'bg-[#efa4a9] border-[#e59298] text-white shadow-sm'
+                                          : 'bg-[#FBF9F8] border-stone-200/90 hover:bg-white hover:border-[#efa4a9] text-[#2F2F2E]'
+                                      }`}
                                   >
                                     <span className="text-xs font-semibold tabular-nums">
                                       {opt.range}
@@ -1937,11 +2253,11 @@ export default function App() {
                                         recommendedSize: opt.size,
                                       }));
                                     }}
-                                    className={`min-h-[46px] px-2 py-2 rounded-lg border text-center transition-all flex flex-col items-center justify-center ${
-                                      active
-                                        ? 'bg-[#efa4a9] border-[#e59298] text-white shadow-xs'
-                                        : 'bg-white border-stone-200 hover:border-[#efa4a9] text-[#2F2F2E]'
-                                    }`}
+                                      className={`min-h-[46px] px-2 py-2 rounded-xl border text-center transition-all flex flex-col items-center justify-center ${
+                                        active
+                                          ? 'bg-[#efa4a9] border-[#e59298] text-white shadow-sm'
+                                          : 'bg-[#FBF9F8] border-stone-200/90 hover:bg-white hover:border-[#efa4a9] text-[#2F2F2E]'
+                                      }`}
                                   >
                                     <span className="text-xs font-semibold tabular-nums">
                                       {opt.range}
@@ -1990,11 +2306,11 @@ export default function App() {
                                         recommendedSize: opt.size,
                                       }));
                                     }}
-                                    className={`min-h-[46px] px-2 py-2 rounded-lg border text-center transition-all flex flex-col items-center justify-center ${
-                                      active
-                                        ? 'bg-[#efa4a9] border-[#e59298] text-white shadow-xs'
-                                        : 'bg-white border-stone-200 hover:border-[#efa4a9] text-[#2F2F2E]'
-                                    }`}
+                                      className={`min-h-[46px] px-2 py-2 rounded-xl border text-center transition-all flex flex-col items-center justify-center ${
+                                        active
+                                          ? 'bg-[#efa4a9] border-[#e59298] text-white shadow-sm'
+                                          : 'bg-[#FBF9F8] border-stone-200/90 hover:bg-white hover:border-[#efa4a9] text-[#2F2F2E]'
+                                      }`}
                                   >
                                     <span className="text-xs font-semibold tabular-nums">
                                       {opt.range}
@@ -2043,11 +2359,11 @@ export default function App() {
                                         recommendedSize: opt.size,
                                       }));
                                     }}
-                                    className={`min-h-[46px] px-2 py-2 rounded-lg border text-center transition-all flex flex-col items-center justify-center ${
-                                      active
-                                        ? 'bg-[#efa4a9] border-[#e59298] text-white shadow-xs'
-                                        : 'bg-white border-stone-200 hover:border-[#efa4a9] text-[#2F2F2E]'
-                                    }`}
+                                      className={`min-h-[46px] px-2 py-2 rounded-xl border text-center transition-all flex flex-col items-center justify-center ${
+                                        active
+                                          ? 'bg-[#efa4a9] border-[#e59298] text-white shadow-sm'
+                                          : 'bg-[#FBF9F8] border-stone-200/90 hover:bg-white hover:border-[#efa4a9] text-[#2F2F2E]'
+                                      }`}
                                   >
                                     <span className="text-xs font-semibold tabular-nums">
                                       {opt.range}
@@ -2069,282 +2385,307 @@ export default function App() {
                           </>
                         )}
 
-                        {/* Live Recommended Size Preview Bar */}
-                        <div className="rounded-xl bg-[#676765] border border-[#555553] p-4 text-white flex items-center justify-between gap-3">
-                          <div>
-                            <div className="text-xs uppercase tracking-wider text-white/75 font-medium">
-                              Calculated {activeCategory} Size
-                            </div>
-                            <div className="text-sm font-semibold mt-0.5">
-                              {activeCategory === 'Bra' && braSisterSizes.length > 0
-                                ? `Sister Sizes: ${braSisterSizes.join(' · ')}`
-                                : 'Synced to SOIE fit chart'}
-                            </div>
-                          </div>
-                          <div className="bg-white text-[#2F2F2E] rounded-lg px-4 py-2 min-w-[76px] text-center text-xl font-bold tabular-nums shrink-0">
-                            {activeSizesMap[activeCategory] || '—'}
-                          </div>
+                        {/* MOBILE / TABLET ACTION BUTTON */}
+                        <div className="pt-2 lg:hidden">
+                          <button
+                            type="button"
+                            onClick={handleNextOrCalculateClick}
+                            className={`w-full min-h-[50px] px-6 py-3 rounded-xl border text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors shadow-xs ${
+                              nextSelectedProduct
+                                ? 'bg-[#efa4a9] hover:bg-[#e79298] border-[#e59298]'
+                                : 'bg-[#2F2F2E] hover:bg-[#1f1f1e] border-[#2F2F2E]'
+                            }`}
+                          >
+                            <span>
+                              {nextSelectedProduct
+                                ? `Next: ${nextSelectedProduct}`
+                                : 'Calculate My Sizes'}
+                            </span>
+                            <ArrowRight className="w-4 h-4" />
+                          </button>
                         </div>
                       </div>
                     </div>
                   </div>
+                </section>
 
-                  {/* Primary Action CTA: Next Selected Product -> OR Calculate My Sizes -> */}
-                  <button
-                    type="button"
-                    onClick={handleNextOrCalculateClick}
-                    className={`w-full min-h-[48px] px-6 py-3 rounded-xl border text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors shadow-xs ${
-                      nextSelectedProduct
-                        ? 'bg-[#efa4a9] hover:bg-[#e79298] border-[#e59298]'
-                        : 'bg-[#676765] hover:bg-[#575755] border-[#555553]'
-                    }`}
-                  >
-                    <span>
-                      {nextSelectedProduct
-                        ? `Next: ${nextSelectedProduct}`
-                        : 'Calculate My Sizes'}
-                    </span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                </div>
-              </section>
+                {/* RIGHT STICKY STUDIO SIDEBAR: GUIDE + LIVE SIZE PREVIEW */}
+                <aside className="lg:col-span-5 lg:sticky lg:top-4 space-y-4">
+                  <CategoryGuideCard
+                    key={activeCategory}
+                    activeCategory={activeCategory}
+                    braFocusZone={braFocusZone}
+                    onChangeBraZone={setBraFocusZone}
+                  />
 
-              {/* RIGHT PANEL: YOUR SIZE RESULTS & CONSULTATION SUBMIT */}
-              <section
-                ref={resultsRef}
-                className={`lg:col-span-5 space-y-4 ${
-                  mobileScreen === 'results' ? 'block' : 'hidden lg:block'
-                }`}
-              >
-                {/* Results Card */}
-                <div className="bg-white rounded-2xl border border-stone-200/90 shadow-xs overflow-hidden">
-                  <div className="px-5 py-4 border-b border-stone-200/80 flex items-center justify-between gap-3">
-                    <div>
-                      <h2 className="font-editorial text-2xl font-semibold text-[#2F2F2E]">
-                        Your Size Results
-                      </h2>
-                      <p className="text-xs text-[#676765] mt-0.5">
-                        Live SOIE size recommendations for your selected products
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setMobileScreen('measure')}
-                      className="lg:hidden min-h-[36px] px-3 py-1 rounded-lg border border-stone-300 text-xs font-semibold text-[#676765] whitespace-nowrap"
-                    >
-                      Edit Measurements
-                    </button>
-                  </div>
-
-                  <div className="p-4 sm:p-5 space-y-3.5">
-                    {/* Summary Profile Strip */}
-                    <div className="rounded-xl bg-[#F6F2F0] border border-stone-200 px-3.5 py-2.5 text-xs font-semibold text-[#2F2F2E] tabular-nums">
-                      {summaryBannerText}
-                    </div>
-
-                    {/* Stacked Category Size Cards */}
-                    <div className="space-y-2.5">
-                      {selectedProducts.map((cat) => {
-                        const size = activeSizesMap[cat] || '—';
-                        const missingInfo = activeCatMissingFields(cat);
-
-                        let subDetail = '';
-                        let rightPrimary = '';
-                        let rightSecondary = '';
-
-                        if (cat === 'Bra') {
-                          subDetail = `Underbust ${bra.underbustRange} cm · Overbust ${bra.overbustRange} cm`;
-                          rightPrimary =
-                            braSisterSizes.length > 0
-                              ? `Sister Size: ${braSisterSizes.join(' / ')}`
-                              : '';
-                          rightSecondary =
-                            bra.braTypes.length > 0
-                              ? `Best Fit: ${bra.braTypes[0]}`
-                              : bra.padding
-                                ? `Style: ${bra.padding}`
-                                : 'Best Fit: Everyday / T-Shirt';
-                        } else if (cat === 'Panty') {
-                          subDetail = `To Fit Hip: ${panty.hipRange} cm${
-                            panty.pantyTypes.length > 0
-                              ? ` · ${panty.pantyTypes.join(', ')}`
-                              : ''
-                          }`;
-                          rightSecondary =
-                            panty.rises.length > 0 ? `Rise: ${panty.rises.join(', ')}` : '';
-                        } else if (cat === 'Shapewear') {
-                          subDetail = `To Fit Hip: ${shapewear.hipRange} cm${
-                            shapewear.shapewearTypes.length > 0
-                              ? ` · ${shapewear.shapewearTypes.join(', ')}`
-                              : ''
-                          }`;
-                        } else if (cat === 'Swimwear') {
-                          subDetail = `Measure: ${swimwear.measurementRange} cm${
-                            swimwear.swimwearTypes.length > 0
-                              ? ` · ${swimwear.swimwearTypes.join(', ')}`
-                              : ''
-                          }`;
-                        } else if (cat === 'Activewear') {
-                          subDetail = `Measure: ${activewear.measurementRange} cm${
-                            activewear.activewearTypes.length > 0
-                              ? ` · ${activewear.activewearTypes.join(', ')}`
-                              : ''
-                          }`;
-                        } else if (cat === 'Cycling') {
-                          subDetail = `Measure: ${cycling.measurementRange} cm${
-                            cycling.cyclingTypes.length > 0
-                              ? ` · ${cycling.cyclingTypes.join(', ')}`
-                              : ''
-                          }`;
-                        }
-
-                        return (
-                          <div
-                            key={cat}
-                            className={`rounded-xl border p-3.5 transition-colors flex items-start justify-between gap-3 ${
-                              activeCategory === cat
-                                ? 'border-[#efa4a9] bg-[#efa4a9]/5'
-                                : 'border-stone-200 bg-white hover:border-stone-300'
-                            }`}
-                          >
-                            <div className="flex items-start gap-3 min-w-0">
-                              <div className="w-10 h-10 rounded-lg bg-[#F6F2F0] text-[#676765] flex items-center justify-center shrink-0">
-                                <CategoryIcon category={cat} className="w-5 h-5" />
-                              </div>
-                              <div className="min-w-0">
-                                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#676765]">
-                                  {cat}
-                                </div>
-                                <div className="text-lg font-bold text-[#2F2F2E] tabular-nums leading-snug">
-                                  {size}
-                                </div>
-                                <div className="text-xs text-[#676765] mt-0.5 line-clamp-2">
-                                  {subDetail}
-                                </div>
-                                {missingInfo && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleSelectCategoryTab(cat)}
-                                    className="mt-1 text-[11px] font-semibold text-[#d45d66] hover:underline"
-                                  >
-                                    Complete required {cat} details →
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-
-                            <div className="text-right shrink-0 flex flex-col items-end justify-between gap-1.5">
-                              {rightPrimary && (
-                                <span className="text-xs font-semibold text-[#2F2F2E] tabular-nums">
-                                  {rightPrimary}
-                                </span>
-                              )}
-                              {rightSecondary && (
-                                <span className="text-[11px] text-[#676765] max-w-[140px] truncate">
-                                  {rightSecondary}
-                                </span>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => handleSelectCategoryTab(cat)}
-                                className="text-xs font-semibold text-[#676765] hover:text-[#2F2F2E] inline-flex items-center gap-1"
-                              >
-                                <Edit3 className="w-3 h-3" />
-                                <span>Edit</span>
-                              </button>
-                            </div>
+                  <div className="rounded-3xl bg-[#2F2F2E] text-white p-5 sm:p-6 shadow-[0_12px_32px_-12px_rgba(47,47,46,0.45)] space-y-5">
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#efa4a9]">
+                          Live Size Match · {activeCategory}
+                        </div>
+                        {activeCategory === 'Bra' && braSisterSizes.length > 0 ? (
+                          <div className="font-sans-clean text-lg font-bold tracking-wide text-white tabular-nums mt-1.5">
+                            {braSisterSizes.join(' · ')}
                           </div>
-                        );
-                      })}
+                        ) : (
+                          <div className="font-sans-clean text-sm font-medium text-white/85 mt-1.5">
+                            Synced to SOIE fit chart
+                          </div>
+                        )}
+                        {activeSummaryRange && (
+                          <div className="font-sans-clean text-xs text-white/65 tabular-nums mt-1.5">
+                            {activeSummaryRange}
+                          </div>
+                        )}
+                        {activeSummaryStyle && (
+                          <div className="text-xs text-white/80 mt-1 line-clamp-1">
+                            {activeSummaryStyle}
+                          </div>
+                        )}
+                      </div>
+                      <div className="bg-white text-[#2F2F2E] rounded-2xl px-4 py-3 min-w-[86px] text-center shadow-sm shrink-0">
+                        <div className="font-sans-clean text-[10px] font-semibold uppercase tracking-wider text-[#676765]">
+                          Size
+                        </div>
+                        <div className="font-sans-clean text-2xl font-bold tracking-tight tabular-nums leading-none mt-1">
+                          {activeSizesMap[activeCategory] || '—'}
+                        </div>
+                      </div>
                     </div>
 
-                    <div className="pt-1 flex flex-wrap gap-2.5">
+                    <div className="pt-4 border-t border-white/10">
                       <button
                         type="button"
-                        onClick={() => setChartsModalOpen(true)}
-                        className="flex-1 min-h-[42px] px-4 py-2 rounded-xl border border-stone-300 bg-white hover:bg-[#F6F2F0] text-xs font-semibold text-[#2F2F2E] transition-colors whitespace-nowrap"
+                        onClick={handleNextOrCalculateClick}
+                        className={`w-full min-h-[50px] px-6 py-3 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 transition-all shadow-sm ${
+                          nextSelectedProduct
+                            ? 'bg-[#efa4a9] hover:bg-[#e79298] text-white'
+                            : 'bg-white hover:bg-[#F6F2F0] text-[#2F2F2E]'
+                        }`}
                       >
-                        View SOIE Size Charts
+                        <span>
+                          {nextSelectedProduct
+                            ? `Next: ${nextSelectedProduct}`
+                            : 'Calculate My Sizes'}
+                        </span>
+                        <ArrowRight className="w-4 h-4" />
                       </button>
                     </div>
                   </div>
+                </aside>
+              </div>
+            </div>
+            );
+          })() : (
+            /* PAGE 5 (LAST PAGE): YOUR SIZE RESULTS WITH REALISTIC STUDIO PRODUCT PHOTOS */
+            <div ref={resultsRef} className="w-full max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
+              {/* Results Card */}
+              <div className="lg:col-span-8 bg-white rounded-3xl border border-stone-200/80 shadow-[0_2px_24px_-8px_rgba(47,47,46,0.08)] overflow-hidden">
+                <div className="px-5 sm:px-7 py-5 border-b border-stone-200/80 flex items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-editorial text-2xl sm:text-3xl font-semibold text-[#2F2F2E]">
+                      Your Size Results
+                    </h2>
+                    <p className="text-xs text-[#676765] mt-0.5">
+                      Live SOIE size recommendations for your selected products
+                    </p>
+                  </div>
                 </div>
 
-                {/* Client Information Summary & Final Consultation Submit */}
-                <div className="bg-white rounded-2xl border border-stone-200/90 shadow-xs p-5 space-y-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <h3 className="text-base font-bold text-[#2F2F2E]">
-                        Client Information
-                      </h3>
-                      <p className="text-xs text-[#676765] mt-0.5">
-                        Consultation PDF copy &amp; sheet record details
-                      </p>
-                    </div>
+                <div className="p-4 sm:p-6 space-y-4">
+                  {/* Summary Profile Strip */}
+                  <div className="rounded-xl bg-[#F6F2F0] border border-stone-200/80 px-4 py-3 font-sans-clean text-xs sm:text-sm font-semibold text-[#2F2F2E] tabular-nums tracking-wide">
+                    {summaryBannerText}
+                  </div>
+
+                  {/* Stacked Category Size Cards with Realistic Product Photos */}
+                  <div className="space-y-3">
+                    {selectedProducts.map((cat) => {
+                      const size = activeSizesMap[cat] || '—';
+                      const missingInfo = activeCatMissingFields(cat);
+                      const prodMeta = PRODUCT_OPTIONS.find((p) => p.id === cat);
+
+                      let subDetail = '';
+                      let rightPrimary = '';
+                      let rightSecondary = '';
+
+                      if (cat === 'Bra') {
+                        subDetail = `Underbust ${bra.underbustRange} cm · Overbust ${bra.overbustRange} cm`;
+                        rightPrimary =
+                          braSisterSizes.length > 0 ? braSisterSizes.join(' · ') : '';
+                        rightSecondary =
+                          bra.braTypes.length > 0
+                            ? `Best Fit: ${bra.braTypes[0]}`
+                            : bra.padding
+                              ? `Style: ${bra.padding}`
+                              : 'Best Fit: Everyday / T-Shirt';
+                      } else if (cat === 'Panty') {
+                        subDetail = `To Fit Hip: ${panty.hipRange} cm${
+                          panty.pantyTypes.length > 0
+                            ? ` · ${panty.pantyTypes.join(', ')}`
+                            : ''
+                        }`;
+                        rightSecondary =
+                          panty.rises.length > 0 ? `Rise: ${panty.rises.join(', ')}` : '';
+                      } else if (cat === 'Shapewear') {
+                        subDetail = `To Fit Hip: ${shapewear.hipRange} cm${
+                          shapewear.shapewearTypes.length > 0
+                            ? ` · ${shapewear.shapewearTypes.join(', ')}`
+                            : ''
+                        }`;
+                      } else if (cat === 'Swimwear') {
+                        subDetail = `Measure: ${swimwear.measurementRange} cm${
+                          swimwear.swimwearTypes.length > 0
+                            ? ` · ${swimwear.swimwearTypes.join(', ')}`
+                            : ''
+                        }`;
+                      } else if (cat === 'Activewear') {
+                        subDetail = `Measure: ${activewear.measurementRange} cm${
+                          activewear.activewearTypes.length > 0
+                            ? ` · ${activewear.activewearTypes.join(', ')}`
+                            : ''
+                        }`;
+                      } else if (cat === 'Cycling') {
+                        subDetail = `Measure: ${cycling.measurementRange} cm${
+                          cycling.cyclingTypes.length > 0
+                            ? ` · ${cycling.cyclingTypes.join(', ')}`
+                            : ''
+                        }`;
+                      }
+
+                      return (
+                        <div
+                          key={cat}
+                          className="rounded-xl border border-stone-200 bg-white hover:border-[#efa4a9] p-3.5 sm:p-4 transition-colors flex items-center justify-between gap-3.5"
+                        >
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <div className="w-16 h-16 sm:w-[76px] sm:h-[76px] rounded-2xl bg-[#FAF7F5] border border-stone-200/80 overflow-hidden shrink-0">
+                              {prodMeta && (
+                                <img
+                                  src={prodMeta.image}
+                                  alt={`${cat} product`}
+                                  loading="eager"
+                                  referrerPolicy="no-referrer"
+                                  className="w-full h-full object-cover"
+                                />
+                              )}
+                            </div>
+                            <div className="min-w-0">
+                              <div className="text-[11px] font-semibold uppercase tracking-wider text-[#676765]">
+                                {cat}
+                              </div>
+                              <div className="text-xl font-bold text-[#2F2F2E] tabular-nums leading-snug">
+                                {size}
+                              </div>
+                              <div className="text-xs text-[#676765] mt-0.5 line-clamp-2">
+                                {subDetail}
+                              </div>
+                              {missingInfo && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleSelectCategoryTab(cat)}
+                                  className="mt-1 text-[11px] font-semibold text-[#d45d66] hover:underline"
+                                >
+                                  Complete required {cat} details →
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="text-right shrink-0 flex flex-col items-end justify-between gap-1.5">
+                            {rightPrimary && (
+                              <span className="text-xs font-semibold text-[#2F2F2E] tabular-nums">
+                                {rightPrimary}
+                              </span>
+                            )}
+                            {rightSecondary && (
+                              <span className="text-[11px] text-[#676765] max-w-[140px] truncate">
+                                {rightSecondary}
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleSelectCategoryTab(cat)}
+                              className="text-xs font-semibold text-[#676765] hover:text-[#2F2F2E] inline-flex items-center gap-1"
+                            >
+                              <Edit3 className="w-3 h-3" />
+                              <span>Edit</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="pt-1 flex flex-wrap gap-2.5">
                     <button
                       type="button"
-                      onClick={() => {
-                        setAppStep('client');
-                        scrollToTop();
-                      }}
-                      className="min-h-[32px] px-2.5 py-1 rounded-lg border border-stone-300 hover:bg-[#F6F2F0] text-xs font-semibold text-[#676765] inline-flex items-center gap-1 shrink-0 transition-colors"
+                      onClick={() => setChartsModalOpen(true)}
+                      className="flex-1 min-h-[44px] px-4 py-2 rounded-xl border border-stone-300 bg-white hover:bg-[#F6F2F0] text-xs font-semibold text-[#2F2F2E] transition-colors whitespace-nowrap"
                     >
-                      <Edit3 className="w-3 h-3" />
-                      <span>Edit</span>
+                      View SOIE Size Charts
                     </button>
                   </div>
+                </div>
+              </div>
 
-                  <div className="rounded-xl bg-[#F6F2F0] border border-stone-200/80 p-3.5 space-y-1.5 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[#676765]">Full Name</span>
-                      <span className="font-semibold text-[#2F2F2E] truncate">
-                        {client.fullName}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[#676765]">Contact Number</span>
-                      <span className="font-semibold text-[#2F2F2E] tabular-nums">
-                        {client.contactNumber}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[#676765]">Email ID</span>
-                      <span className="font-semibold text-[#2F2F2E] truncate">
-                        {client.email}
-                      </span>
-                    </div>
+              {/* Client Information Summary & Submit Consultation */}
+              <div className="lg:col-span-4 lg:sticky lg:top-4 bg-white rounded-3xl border border-stone-200/80 shadow-[0_2px_24px_-8px_rgba(47,47,46,0.08)] p-5 sm:p-6 space-y-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h3 className="text-base font-bold text-[#2F2F2E]">
+                      Client Information
+                    </h3>
                   </div>
-
-                  <div className="rounded-lg bg-[#F6F2F0]/70 px-3.5 py-2.5 text-xs text-[#676765] flex items-center gap-2">
-                    <Mail className="w-4 h-4 shrink-0 text-[#676765]" />
-                    <span>
-                      PDF fit report will be prepared for your Email ID upon submission.
-                    </span>
-                  </div>
-
                   <button
                     type="button"
-                    onClick={handleOpenSampleModal}
-                    className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-[#efa4a9] hover:bg-[#e79298] border border-[#e59298] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors shadow-xs"
+                    onClick={() => {
+                      setAppStep('client');
+                      scrollToTop();
+                    }}
+                    className="min-h-[32px] px-2.5 py-1 rounded-lg border border-stone-300 hover:bg-[#F6F2F0] text-xs font-semibold text-[#676765] inline-flex items-center gap-1 shrink-0 transition-colors"
                   >
-                    <Send className="w-4 h-4 shrink-0" />
-                    <span className="truncate">
-                      Submit Fit Consultation ({activeProductsLabel})
-                    </span>
+                    <Edit3 className="w-3 h-3" />
+                    <span>Edit</span>
                   </button>
                 </div>
-              </section>
-            </div>
-          </div>
-        )}
-      </main>
 
-        {/* COMPACT BOTTOM FOOTER */}
-        <footer className="w-full max-w-6xl mx-auto px-4 py-3 border-t border-stone-200/70 text-center space-y-0.5 text-xs text-[#676765]">
-          <div className="font-semibold tracking-[0.2em] text-[#2F2F2E]">SOIE</div>
-          <div>Official Intimate Wear Fit &amp; Size Consultation</div>
-          <div>© {new Date().getFullYear()} SOIE · All rights reserved</div>
-        </footer>
+                <div className="rounded-xl bg-[#F6F2F0] border border-stone-200/80 p-3.5 space-y-1.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#676765]">Full Name</span>
+                    <span className="font-semibold text-[#2F2F2E] truncate">
+                      {client.fullName}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#676765]">Contact Number</span>
+                    <span className="font-semibold text-[#2F2F2E] tabular-nums">
+                      {client.contactNumber}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#676765]">Email ID</span>
+                    <span className="font-semibold text-[#2F2F2E] truncate">
+                      {client.email}
+                    </span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleOpenSampleModal}
+                  className="w-full min-h-[50px] px-5 py-3 rounded-xl bg-[#efa4a9] hover:bg-[#e79298] border border-[#e59298] text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors shadow-xs"
+                >
+                  <Send className="w-4 h-4 shrink-0" />
+                  <span>Submit Fit Consultation</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </main>
+
+        {renderFooter()}
       </div>
 
       {/* MOBILE BOTTOM APP BAR (Compact 3-tab bar visible only below lg) */}
@@ -2356,11 +2697,11 @@ export default function App() {
           <button
             type="button"
             onClick={() => {
-              setMobileScreen('measure');
+              setAppStep('details');
               scrollToTop();
             }}
             className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
-              mobileScreen === 'measure' ? 'text-[#d46a72]' : 'text-[#676765]'
+              appStep === 'details' ? 'text-[#d46a72]' : 'text-[#676765]'
             }`}
           >
             <SlidersHorizontal className="w-4 h-4" />
@@ -2369,11 +2710,11 @@ export default function App() {
           <button
             type="button"
             onClick={() => {
-              setMobileScreen('results');
+              setAppStep('results');
               scrollToTop();
             }}
             className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
-              mobileScreen === 'results' ? 'text-[#d46a72]' : 'text-[#676765]'
+              appStep === 'results' ? 'text-[#d46a72]' : 'text-[#676765]'
             }`}
           >
             <Check className="w-4 h-4" />

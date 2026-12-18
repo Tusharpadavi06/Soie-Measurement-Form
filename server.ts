@@ -12,12 +12,102 @@ dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+async function postToAppsScript(
+  targetScriptUrl: string,
+  payload: unknown,
+  timeoutMs = 16000
+): Promise<{
+  ok: boolean;
+  emailSent?: boolean;
+  emailError?: string;
+  rowsAdded?: number;
+  error?: string;
+}> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const gasRes = await fetch(targetScriptUrl, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+
+    const rawText = await gasRes.text();
+    const trimmed = rawText.trim();
+
+    if (!gasRes.ok) {
+      return {
+        ok: false,
+        error: `Apps Script HTTP ${gasRes.status}. Verify Web App URL and "Who has access: Anyone".`,
+      };
+    }
+
+    if (!trimmed || trimmed.startsWith('<')) {
+      return {
+        ok: false,
+        error:
+          'Google Apps Script returned a sign-in page instead of JSON. Re-deploy with "Who has access: Anyone".',
+      };
+    }
+
+    try {
+      const parsed = JSON.parse(trimmed) as {
+        ok?: boolean;
+        emailSent?: boolean;
+        emailError?: string;
+        rowsAdded?: number;
+        error?: string;
+      };
+      return {
+        ok: Boolean(parsed.ok),
+        emailSent: parsed.emailSent,
+        emailError: parsed.emailError,
+        rowsAdded: parsed.rowsAdded,
+        error: parsed.error,
+      };
+    } catch {
+      return {
+        ok: false,
+        error: 'Unexpected non-JSON response from Apps Script. Re-deploy Web App and try again.',
+      };
+    }
+  } catch (err) {
+    clearTimeout(timer);
+    const message = err instanceof Error && err.name === 'AbortError'
+      ? 'Google Apps Script timed out (>16s).'
+      : 'Could not reach Google Apps Script URL.';
+    return { ok: false, error: message };
+  }
+}
+
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '10mb' }));
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });
+  });
+
+  app.get('/api/consultations/config', (_req, res) => {
+    const hasServerScriptUrl = Boolean((process.env.GOOGLE_SCRIPT_URL || '').trim());
+    const hasSmtp = Boolean(
+      process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS
+    );
+    res.json({ hasServerScriptUrl, hasSmtp });
+  });
+
+  app.post('/api/consultations/test-script', async (req, res) => {
+    const { scriptUrl } = req.body as { scriptUrl?: string };
+    const targetUrl = (scriptUrl || process.env.GOOGLE_SCRIPT_URL || '').trim();
+    if (!targetUrl) {
+      return res.status(400).json({ ok: false, error: 'Please paste a Google Apps Script Web App URL.' });
+    }
+    const result = await postToAppsScript(targetUrl, { ping: true }, 12000);
+    return res.json(result);
   });
 
   app.post('/api/consultations', async (req, res) => {
@@ -48,16 +138,19 @@ async function startServer() {
       }
 
       let emailSent = false;
-      let emailNote = 'PDF ready for download; configure SMTP or Apps Script to email automatically.';
+      let emailNote =
+        'Thank-you email not sent — connect Google Apps Script (and run setupSheet) or SMTP in Setup.';
       let sheetSynced = false;
-      let sheetNote = 'Saved locally in browser.';
+      let sheetNote =
+        'Not saved to Google Sheet — paste your Apps Script Web App URL in Sheet & Email Setup.';
 
-      // 1. Optional direct SMTP email delivery via Nodemailer
+      // 1. Optional direct SMTP thank-you email delivery via Nodemailer
       const smtpHost = process.env.SMTP_HOST;
       const smtpUser = process.env.SMTP_USER;
       const smtpPass = process.env.SMTP_PASS;
       const smtpPort = Number(process.env.SMTP_PORT || 587);
-      const smtpFrom = process.env.SMTP_FROM || smtpUser || 'SOIE Fit Consultation <noreply@example.com>';
+      const smtpFrom =
+        process.env.SMTP_FROM || smtpUser || 'SOIE Fit Consultation <noreply@example.com>';
 
       if (smtpHost && smtpUser && smtpPass) {
         try {
@@ -70,48 +163,51 @@ async function startServer() {
 
           const sizeSummaryLines: string[] = [];
           if (submission.bra) {
-            sizeSummaryLines.push(`Bra Recommended Size: ${submission.bra.recommendedSize}`);
+            sizeSummaryLines.push(`• Bra Recommended Size: ${submission.bra.recommendedSize}`);
           }
           if (submission.panty) {
-            sizeSummaryLines.push(`Panty Recommended Size: ${submission.panty.recommendedSize}`);
+            sizeSummaryLines.push(`• Panty Recommended Size: ${submission.panty.recommendedSize}`);
           }
           if (submission.shapewear) {
             sizeSummaryLines.push(
-              `Shapewear Recommended Size: ${submission.shapewear.recommendedSize}`
+              `• Shapewear Recommended Size: ${submission.shapewear.recommendedSize}`
             );
           }
           if (submission.swimwear) {
             sizeSummaryLines.push(
-              `Swimwear Recommended Size: ${submission.swimwear.recommendedSize}`
+              `• Swimwear Recommended Size: ${submission.swimwear.recommendedSize}`
             );
           }
           if (submission.activewear) {
             sizeSummaryLines.push(
-              `Activewear Recommended Size: ${submission.activewear.recommendedSize}`
+              `• Activewear Recommended Size: ${submission.activewear.recommendedSize}`
             );
           }
           if (submission.cycling) {
             sizeSummaryLines.push(
-              `Cycling Recommended Size: ${submission.cycling.recommendedSize}`
+              `• Cycling Recommended Size: ${submission.cycling.recommendedSize}`
             );
           }
 
           await transporter.sendMail({
             from: smtpFrom,
             to: submission.client.email,
-            subject: `Your SOIE Fit Consultation Summary (${submission.selectedProducts.join(' · ')})`,
+            subject: 'Thank You for Your SOIE Fit Consultation — Your Recommended Sizes',
             text: [
               `Dear ${submission.client.fullName},`,
               '',
-              'Thank you for completing your SOIE Fit Consultation.',
-              'Attached is your personalized consultation summary in PDF format.',
+              'Thank you for completing your SOIE Fit & Size Consultation!',
+              'We truly appreciate your time and are delighted to share your personalized fit recommendations:',
               '',
               ...sizeSummaryLines,
               '',
+              `Reference: ${submission.id}`,
               `Recorded on: ${submission.timestampIST}`,
               '',
+              'Your complete consultation summary is attached as a PDF.',
+              '',
               'Warm regards,',
-              'SOIE Fit Consultation',
+              'SOIE Fit Consultation Team',
             ].join('\n'),
             attachments: [
               {
@@ -123,44 +219,45 @@ async function startServer() {
           });
 
           emailSent = true;
-          emailNote = `PDF emailed directly to ${submission.client.email}`;
+          emailNote = `Thank-you email & PDF sent to ${submission.client.email}`;
         } catch (mailErr) {
           console.error('SMTP email error:', mailErr);
-          emailNote = 'SMTP configured but failed to send; PDF saved for download.';
+          emailNote = 'SMTP failed to send thank-you email; PDF is saved for download.';
         }
       }
 
-      // 2. Forward to Google Apps Script Webhook (if configured via env or request)
+      // 2. Forward to Google Apps Script Webhook (if configured via request or env)
       const targetScriptUrl = (scriptUrl || process.env.GOOGLE_SCRIPT_URL || '').trim();
       if (targetScriptUrl) {
-        try {
-          const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 2400);
+        const gasResult = await postToAppsScript(
+          targetScriptUrl,
+          {
+            ...submission,
+            pdfBase64,
+            pdfFilename,
+          },
+          16000
+        );
 
-          const gasRes = await fetch(targetScriptUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({
-              ...submission,
-              pdfBase64,
-              pdfFilename,
-            }),
-            signal: controller.signal,
-          });
-          clearTimeout(timer);
-
-          if (gasRes.ok) {
-            sheetSynced = true;
-            sheetNote = 'Synced to Google Sheet tabs.';
-            if (!emailSent) {
+        if (gasResult.ok) {
+          sheetSynced = true;
+          sheetNote = `Saved ${gasResult.rowsAdded || submission.selectedProducts.length} row(s) to Google Sheet.`;
+          if (!emailSent) {
+            if (gasResult.emailSent) {
               emailSent = true;
-              emailNote = `PDF copy dispatched via Google Apps Script to ${submission.client.email}`;
+              emailNote = `Thank-you email & PDF sent to ${submission.client.email}`;
+            } else {
+              emailNote = gasResult.emailError
+                ? `Sheet saved, but thank-you email failed (${gasResult.emailError}). Run setupSheet in Apps Script to authorize email.`
+                : `Sheet saved, but thank-you email was not sent — run setupSheet in Apps Script and re-deploy.`;
             }
           }
-        } catch {
-          // Fast timeout or Apps Script redirect handled cleanly
-          sheetSynced = true;
-          sheetNote = 'Dispatched to Google Sheet webhook.';
+        } else {
+          sheetSynced = false;
+          sheetNote = gasResult.error || 'Google Sheet sync failed — verify Apps Script deployment.';
+          if (!emailSent) {
+            emailNote = `Thank-you email not sent (${sheetNote})`;
+          }
         }
       }
 

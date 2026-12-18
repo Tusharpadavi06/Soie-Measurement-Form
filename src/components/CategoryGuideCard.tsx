@@ -66,20 +66,22 @@ export function CategoryGuideCard({
     : GUIDE_CONFIG[activeCategory];
 
   return (
-    <div className="rounded-xl border border-stone-200 bg-white overflow-hidden">
-      <div className="px-3.5 py-2.5 border-b border-stone-100 bg-[#F6F2F0]/50 flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-[#2F2F2E] truncate">{guide.title}</span>
+    <div className="rounded-3xl border border-stone-200/80 bg-white overflow-hidden shadow-[0_2px_20px_-6px_rgba(47,47,46,0.06)]">
+      <div className="px-4 py-3 border-b border-stone-100 flex items-center justify-between gap-2">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#575755] truncate">
+          {guide.title}
+        </span>
         {activeCategory === 'Bra' && onChangeBraZone && (
-          <div className="inline-flex rounded-md bg-white border border-stone-200 p-0.5 shrink-0">
+          <div className="inline-flex rounded-lg bg-[#F6F2F0] p-0.5 shrink-0">
             <button
               type="button"
               onClick={() => {
                 setImgFailed(false);
                 onChangeBraZone('underbust');
               }}
-              className={`px-2 py-0.5 rounded text-[11px] font-semibold transition-colors ${
+              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all ${
                 braFocusZone === 'underbust'
-                  ? 'bg-[#676765] text-white'
+                  ? 'bg-white text-[#2F2F2E] shadow-xs'
                   : 'text-[#676765] hover:text-[#2F2F2E]'
               }`}
             >
@@ -91,9 +93,9 @@ export function CategoryGuideCard({
                 setImgFailed(false);
                 onChangeBraZone('overbust');
               }}
-              className={`px-2 py-0.5 rounded text-[11px] font-semibold transition-colors ${
+              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all ${
                 braFocusZone === 'overbust'
-                  ? 'bg-[#676765] text-white'
+                  ? 'bg-white text-[#2F2F2E] shadow-xs'
                   : 'text-[#676765] hover:text-[#2F2F2E]'
               }`}
             >
@@ -103,7 +105,7 @@ export function CategoryGuideCard({
         )}
       </div>
 
-      <div className="bg-white p-3 flex flex-col items-center justify-center">
+      <div className="bg-white px-4 py-4 flex flex-col items-center justify-center">
         {!imgFailed ? (
           <img
             key={guide.src}
@@ -113,15 +115,15 @@ export function CategoryGuideCard({
             decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setImgFailed(true)}
-            className="w-full max-w-[240px] aspect-square object-contain rounded-lg guide-bold-white"
+            className="w-full max-w-[230px] aspect-square object-contain rounded-xl guide-bold-white"
           />
         ) : (
-          <div className="w-full max-w-[240px] aspect-square rounded-lg bg-[#F6F2F0]/40 border border-stone-200 flex flex-col items-center justify-center p-5 text-center gap-2">
+          <div className="w-full max-w-[230px] aspect-square rounded-xl bg-[#F6F2F0]/50 flex flex-col items-center justify-center p-5 text-center gap-2">
             <Ruler className="w-6 h-6 text-[#676765]" />
             <p className="text-xs text-[#676765]">{guide.alt}</p>
           </div>
         )}
-        <p className="mt-2 text-[11px] font-medium text-[#676765] text-center">
+        <p className="mt-2.5 text-xs font-medium text-[#676765] text-center">
           {guide.subtitle}
         </p>
       </div>

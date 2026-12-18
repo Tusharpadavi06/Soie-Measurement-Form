@@ -12,12 +12,12 @@ export const BRAND_ASSETS = {
   guideSwimwear: '/src/assets/images/guide_swimwear_1797588298584.jpg',
   guideActivewear: '/src/assets/images/guide_activewear_1797588301085.jpg',
   guideCycling: '/src/assets/images/guide_cycling_1797588299034.jpg',
-  catBra3d: '/src/assets/images/cat_bra_3d_1797596449249.jpg',
-  catPanty3d: '/src/assets/images/cat_panty_3d_1797596450538.jpg',
-  catShapewear3d: '/src/assets/images/cat_shapewear_3d_1797596449936.jpg',
-  catSwimwear3d: '/src/assets/images/cat_swimwear_3d_1797596449194.jpg',
-  catActivewear3d: '/src/assets/images/cat_activewear_3d_1797596449099.jpg',
-  catCycling3d: '/src/assets/images/cat_cycling_3d_1797596451297.jpg',
+  catBra3d: '/src/assets/images/cat_bra_real_1797615296486.jpg',
+  catPanty3d: '/src/assets/images/cat_panty_real_1797615296564.jpg',
+  catShapewear3d: '/src/assets/images/cat_shapewear_real_1797615296953.jpg',
+  catSwimwear3d: '/src/assets/images/cat_swimwear_real_1797615297242.jpg',
+  catActivewear3d: '/src/assets/images/cat_activewear_real_1797615298313.jpg',
+  catCycling3d: '/src/assets/images/cat_cycling_real_1797615298441.jpg',
   welcomeHero: '/src/assets/images/soie_welcome_hero_1797597653287.jpg',
 };
 

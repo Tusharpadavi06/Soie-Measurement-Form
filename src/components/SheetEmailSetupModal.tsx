@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, Copy, Download, ExternalLink, Loader2, X } from 'lucide-react';
 import { GOOGLE_APPS_SCRIPT_CODE } from '../utils/googleAppsScriptTemplate';
 import type { ConsultationSubmission } from '../types/consultation';
@@ -20,7 +20,14 @@ export function SheetEmailSetupModal({
   const [urlInput, setUrlInput] = useState(scriptUrl);
   const [copied, setCopied] = useState(false);
   const [testing, setTesting] = useState(false);
-  const [testResult, setTestResult] = useState<string | null>(null);
+  const [testResult, setTestResult] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setUrlInput(scriptUrl);
+      setTestResult(null);
+    }
+  }, [isOpen, scriptUrl]);
 
   if (!isOpen) return null;
 
@@ -34,31 +41,50 @@ export function SheetEmailSetupModal({
   };
 
   const handleSave = () => {
-    onSaveScriptUrl(urlInput.trim());
-    setTestResult('Webhook URL saved.');
+    const trimmed = urlInput.trim();
+    onSaveScriptUrl(trimmed);
+    setTestResult(
+      trimmed
+        ? { ok: true, text: 'Web App URL saved. Click "Test Ping" to verify Sheet & Email connection.' }
+        : { ok: false, text: 'URL cleared.' }
+    );
   };
 
   const handleTestPing = async () => {
     const trimmed = urlInput.trim();
     if (!trimmed) {
-      setTestResult('Please paste your Google Apps Script Web App URL first.');
+      setTestResult({
+        ok: false,
+        text: 'Please paste your Google Apps Script Web App URL (/exec) first.',
+      });
       return;
     }
     setTesting(true);
     setTestResult(null);
     try {
-      await fetch(trimmed, {
+      const res = await fetch('/api/consultations/test-script', {
         method: 'POST',
-        mode: 'no-cors',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ ping: true }),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scriptUrl: trimmed }),
       });
-      onSaveScriptUrl(trimmed);
-      setTestResult(
-        'Ping sent to Google Apps Script. Make sure "Who has access" is set to "Anyone".'
-      );
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (data.ok) {
+        onSaveScriptUrl(trimmed);
+        setTestResult({
+          ok: true,
+          text: 'Connected! Google Sheet & Thank-You Email webhook is active and saved.',
+        });
+      } else {
+        setTestResult({
+          ok: false,
+          text: data.error || 'Apps Script rejected the ping. Re-deploy with "Who has access: Anyone".',
+        });
+      }
     } catch {
-      setTestResult('Could not reach that URL. Please check the deployment URL.');
+      setTestResult({
+        ok: false,
+        text: 'Could not reach server to test that URL. Check your URL and try again.',
+      });
     } finally {
       setTesting(false);
     }
@@ -164,7 +190,15 @@ export function SheetEmailSetupModal({
                 <span>Test Ping</span>
               </button>
             </div>
-            {testResult && <p className="text-xs text-[#676765]">{testResult}</p>}
+            {testResult && (
+              <p
+                className={`text-xs font-medium ${
+                  testResult.ok ? 'text-emerald-700' : 'text-rose-600'
+                }`}
+              >
+                {testResult.text}
+              </p>
+            )}
           </div>
 
           <div className="rounded-xl bg-[#F6F2F0] border border-stone-200 p-4 space-y-3">
@@ -199,13 +233,14 @@ export function SheetEmailSetupModal({
                 and click <strong>Extensions → Apps Script</strong>.
               </li>
               <li>
-                Paste the copied script (records every consultation with a{' '}
-                <strong>Product Category</strong> column + sends PDF email copy to the client via
-                MailApp).
+                Paste the copied script, select <strong>setupSheet</strong> at the top, and click{' '}
+                <strong>Run</strong> once to authorize <strong>Sheets + MailApp Thank-You Email</strong>{' '}
+                permissions.
               </li>
               <li>
                 Click <strong>Deploy → New deployment → Web app</strong> (Execute as: <em>Me</em>,
-                Who has access: <em>Anyone</em>), then paste the Web App URL above.
+                Who has access: <em>Anyone</em>), paste the <code>/exec</code> URL above, and click{' '}
+                <strong>Test Ping</strong>.
               </li>
             </ol>
             <a
