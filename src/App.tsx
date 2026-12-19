@@ -91,11 +91,11 @@ const INITIAL_BRA: BraFormData = {
   padding: '',
   wire: '',
   preference: '',
-  underbustRange: '73-77',
-  bandSize: 34,
-  overbustRange: '89-91',
-  cupSize: 'B',
-  recommendedSize: '34B',
+  underbustRange: '',
+  bandSize: null,
+  overbustRange: '',
+  cupSize: '',
+  recommendedSize: '',
 };
 
 const INITIAL_PANTY: PantyFormData = {
@@ -169,11 +169,7 @@ export default function App() {
   const [appStep, setAppStep] = useState<
     'welcome' | 'client' | 'products' | 'details' | 'results'
   >('welcome');
-  const [selectedProducts, setSelectedProducts] = useState<ProductCategory[]>([
-    'Bra',
-    'Panty',
-    'Shapewear',
-  ]);
+  const [selectedProducts, setSelectedProducts] = useState<ProductCategory[]>([]);
   const [activeCategory, setActiveCategory] = useState<ProductCategory>('Bra');
   const [unit, setUnit] = useState<MeasurementUnit>('cm');
   const [braFocusZone, setBraFocusZone] = useState<'underbust' | 'overbust'>('underbust');
@@ -273,9 +269,8 @@ export default function App() {
     setErrors({});
     setSelectedProducts((prev) => {
       if (prev.includes(cat)) {
-        if (prev.length === 1) return prev; // keep at least 1 active
         const next = prev.filter((item) => item !== cat);
-        if (activeCategory === cat) {
+        if (activeCategory === cat && next.length > 0) {
           setActiveCategory(next[0]);
         }
         return next;
@@ -286,55 +281,73 @@ export default function App() {
 
   const selectAllProducts = () => {
     setErrors({});
-    setSelectedProducts([...PRODUCT_ORDER]);
+    setSelectedProducts((prev) =>
+      prev.length === PRODUCT_ORDER.length ? [] : [...PRODUCT_ORDER]
+    );
   };
 
-  // Bra measurement handlers (slider + direct range tap)
+  // Bra measurement handlers (slider + direct range tap; never auto-selects the other zone)
   const applyUnderbustCm = (cmVal: number) => {
     clearError('braUnderbust');
-    clearError('braOverbust');
     setBraFocusZone('underbust');
     setUnderbustCm(cmVal);
 
     const matchedBand = matchUnderbustCm(cmVal);
-    const newOverbustList = getOverbustOptionsForBand(matchedBand.band);
-    const currentCup = bra.cupSize || 'B';
-    const matchingCup =
-      newOverbustList.find((o) => o.cup === currentCup) || newOverbustList[0];
-
-    const newOverbustMid = parseRangeBounds(matchingCup.range).mid;
-    setOverbustCm(newOverbustMid);
-
-    setBra((prev) => ({
-      ...prev,
-      underbustRange: matchedBand.range,
-      bandSize: matchedBand.band,
-      overbustRange: matchingCup.range,
-      cupSize: matchingCup.cup,
-      recommendedSize: `${matchedBand.band}${matchingCup.cup}`,
-    }));
+    setBra((prev) => {
+      if (!prev.cupSize) {
+        return {
+          ...prev,
+          underbustRange: matchedBand.range,
+          bandSize: matchedBand.band,
+          overbustRange: '',
+          cupSize: '',
+          recommendedSize: '',
+        };
+      }
+      const newOverbustList = getOverbustOptionsForBand(matchedBand.band);
+      const matchingCup =
+        newOverbustList.find((o) => o.cup === prev.cupSize) || newOverbustList[0];
+      setOverbustCm(parseRangeBounds(matchingCup.range).mid);
+      return {
+        ...prev,
+        underbustRange: matchedBand.range,
+        bandSize: matchedBand.band,
+        overbustRange: matchingCup.range,
+        cupSize: matchingCup.cup,
+        recommendedSize: `${matchedBand.band}${matchingCup.cup}`,
+      };
+    });
   };
 
   const handleTapUnderbustRange = (range: string, band: number) => {
     clearError('braUnderbust');
-    clearError('braOverbust');
     setBraFocusZone('underbust');
     setUnderbustCm(parseRangeBounds(range).mid);
 
-    const newOverbustList = getOverbustOptionsForBand(band);
-    const currentCup = bra.cupSize || 'B';
-    const matchingCup =
-      newOverbustList.find((o) => o.cup === currentCup) || newOverbustList[0];
-
-    setOverbustCm(parseRangeBounds(matchingCup.range).mid);
-    setBra((prev) => ({
-      ...prev,
-      underbustRange: range,
-      bandSize: band,
-      overbustRange: matchingCup.range,
-      cupSize: matchingCup.cup,
-      recommendedSize: `${band}${matchingCup.cup}`,
-    }));
+    setBra((prev) => {
+      if (!prev.cupSize) {
+        return {
+          ...prev,
+          underbustRange: range,
+          bandSize: band,
+          overbustRange: '',
+          cupSize: '',
+          recommendedSize: '',
+        };
+      }
+      const newOverbustList = getOverbustOptionsForBand(band);
+      const matchingCup =
+        newOverbustList.find((o) => o.cup === prev.cupSize) || newOverbustList[0];
+      setOverbustCm(parseRangeBounds(matchingCup.range).mid);
+      return {
+        ...prev,
+        underbustRange: range,
+        bandSize: band,
+        overbustRange: matchingCup.range,
+        cupSize: matchingCup.cup,
+        recommendedSize: `${band}${matchingCup.cup}`,
+      };
+    });
   };
 
   const applyOverbustCm = (cmVal: number) => {
@@ -342,30 +355,28 @@ export default function App() {
     setBraFocusZone('overbust');
     setOverbustCm(cmVal);
 
-    const effectiveBand = bra.bandSize ?? 34;
-    const matchedCup = matchOverbustCm(cmVal, effectiveBand);
-    setBra((prev) => ({
-      ...prev,
-      bandSize: effectiveBand,
-      underbustRange: prev.underbustRange || '73-77',
-      overbustRange: matchedCup.range,
-      cupSize: matchedCup.cup,
-      recommendedSize: `${effectiveBand}${matchedCup.cup}`,
-    }));
+    setBra((prev) => {
+      const lookupBand = prev.bandSize ?? 34;
+      const matchedCup = matchOverbustCm(cmVal, lookupBand);
+      return {
+        ...prev,
+        overbustRange: matchedCup.range,
+        cupSize: matchedCup.cup,
+        recommendedSize: prev.bandSize ? `${prev.bandSize}${matchedCup.cup}` : '',
+      };
+    });
   };
 
   const handleTapOverbustRange = (range: string, cup: string) => {
     clearError('braOverbust');
     setBraFocusZone('overbust');
     setOverbustCm(parseRangeBounds(range).mid);
-    const effectiveBand = bra.bandSize ?? 34;
+
     setBra((prev) => ({
       ...prev,
-      bandSize: effectiveBand,
-      underbustRange: prev.underbustRange || '73-77',
       overbustRange: range,
       cupSize: cup,
-      recommendedSize: `${effectiveBand}${cup}`,
+      recommendedSize: prev.bandSize ? `${prev.bandSize}${cup}` : '',
     }));
   };
 
@@ -429,6 +440,9 @@ export default function App() {
     const e: Record<string, string> = {};
 
     if (cat === 'Bra') {
+      if (!bra.currentSize.trim()) {
+        e.braCurrentSize = 'Current Bra Size is required.';
+      }
       if (!bra.brandsUsed.trim()) {
         e.braBrands = 'Brands You Use is required.';
       }
@@ -481,6 +495,9 @@ export default function App() {
         e.swimSize = 'Please select your Swimwear measurement range.';
       }
     } else if (cat === 'Activewear') {
+      if (!activewear.currentSize.trim()) {
+        e.activeCurrentSize = 'Current Activewear Size is required.';
+      }
       if (!activewear.brandsUsed.trim()) {
         e.activeBrands = 'Brands You Use is required.';
       }
@@ -571,7 +588,10 @@ export default function App() {
   };
 
   const handleContinueFromProducts = () => {
-    if (selectedProducts.length === 0) return;
+    if (selectedProducts.length === 0) {
+      setErrors({ products: 'Please select at least one product to continue.' });
+      return;
+    }
     setErrors({});
     const first = selectedProducts[0];
     setActiveCategory(first);
@@ -780,7 +800,7 @@ export default function App() {
   };
 
   const handleReset = () => {
-    setSelectedProducts(['Bra', 'Panty', 'Shapewear']);
+    setSelectedProducts([]);
     setActiveCategory('Bra');
     setUnderbustCm(75);
     setOverbustCm(90);
@@ -828,7 +848,14 @@ export default function App() {
 
   const activeCatMissingFields = (cat: ProductCategory): boolean => {
     if (cat === 'Bra') {
-      return !bra.brandsUsed.trim();
+      return (
+        !bra.currentSize.trim() ||
+        !bra.brandsUsed.trim() ||
+        !bra.underbustRange ||
+        !bra.bandSize ||
+        !bra.overbustRange ||
+        !bra.cupSize
+      );
     }
     if (cat === 'Panty') {
       return (
@@ -853,7 +880,11 @@ export default function App() {
       );
     }
     if (cat === 'Activewear') {
-      return !activewear.brandsUsed.trim() || activewear.activewearTypes.length === 0;
+      return (
+        !activewear.currentSize.trim() ||
+        !activewear.brandsUsed.trim() ||
+        activewear.activewearTypes.length === 0
+      );
     }
     if (cat === 'Cycling') {
       return !cycling.brandsUsed.trim() || cycling.cyclingTypes.length === 0;
@@ -869,6 +900,7 @@ export default function App() {
     maxCm,
     onChangeCm,
     onFocusZone,
+    isSelected = true,
   }: {
     id: string;
     label: string;
@@ -877,6 +909,7 @@ export default function App() {
     maxCm: number;
     onChangeCm: (nextCm: number) => void;
     onFocusZone?: () => void;
+    isSelected?: boolean;
   }) => {
     const displayMin = unit === 'in' ? cmToInches(minCm) : minCm;
     const displayMax = unit === 'in' ? cmToInches(maxCm) : maxCm;
@@ -899,7 +932,8 @@ export default function App() {
               min={displayMin}
               max={displayMax}
               step={step}
-              value={displayVal}
+              value={isSelected ? displayVal : ''}
+              placeholder="—"
               onFocus={onFocusZone}
               onChange={(e) => {
                 const parsed = Number(e.target.value);
@@ -908,7 +942,7 @@ export default function App() {
                 const nextCm = unit === 'in' ? inchesToCm(clampedDisplay) : clampedDisplay;
                 onChangeCm(nextCm);
               }}
-              className="w-16 px-2.5 py-1.5 text-right text-sm font-bold tabular-nums text-[#2F2F2E] bg-transparent focus:outline-none"
+              className="w-16 px-2.5 py-1.5 text-right text-sm font-bold tabular-nums text-[#2F2F2E] placeholder:text-stone-400 bg-transparent focus:outline-none"
             />
             <span className="px-2.5 py-1.5 bg-[#F6F2F0] text-[11px] font-semibold text-[#676765] border-l border-stone-200/80">
               {unit}
@@ -922,10 +956,12 @@ export default function App() {
           min={minCm}
           max={maxCm}
           step={0.5}
-          value={Math.min(Math.max(cmValue, minCm), maxCm)}
+          value={isSelected ? Math.min(Math.max(cmValue, minCm), maxCm) : minCm}
           onFocus={onFocusZone}
           onChange={(e) => onChangeCm(Number(e.target.value))}
-          className="w-full soie-slider bg-stone-200/90"
+          className={`w-full soie-slider bg-stone-200/90 transition-opacity ${
+            isSelected ? 'opacity-100' : 'opacity-65'
+          }`}
         />
 
         <div className="flex justify-between text-[11px] font-medium text-[#676765] tabular-nums">
@@ -1003,17 +1039,11 @@ export default function App() {
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover object-top"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#2F2F2E]/85 via-[#2F2F2E]/30 to-transparent" />
-                <div className="absolute inset-x-0 bottom-0 p-5 sm:p-7 lg:p-8 text-white space-y-2">
-                  <div className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#efa4a9]">
+                <div className="absolute inset-0 bg-[#2F2F2E]/45" />
+                <div className="absolute inset-0 flex items-center justify-center p-6 text-center">
+                  <h2 className="font-editorial text-2xl sm:text-3xl lg:text-4xl font-semibold tracking-[0.08em] text-white drop-shadow-sm">
                     SOIE Fit Studio
-                  </div>
-                  <div className="font-editorial text-2xl sm:text-3xl lg:text-4xl font-semibold leading-tight text-white">
-                    Fit Anywhere = <span className="italic font-medium">Feel Good</span>
-                  </div>
-                  <p className="hidden lg:block text-xs text-white/80 tracking-wide pt-1">
-                    Bra · Panty · Shapewear · Swimwear · Activewear · Cycling
-                  </p>
+                  </h2>
                 </div>
               </div>
 
@@ -1169,7 +1199,7 @@ export default function App() {
                   onClick={selectAllProducts}
                   className="min-h-[36px] px-3.5 py-1.5 rounded-lg border border-stone-300 bg-[#F6F2F0]/70 hover:bg-[#F6F2F0] text-xs font-semibold text-[#676765] whitespace-nowrap transition-colors"
                 >
-                  Select All (6)
+                  {selectedProducts.length === PRODUCT_ORDER.length ? 'Clear All' : 'Select All (6)'}
                 </button>
               </div>
 
@@ -1228,15 +1258,20 @@ export default function App() {
                 })}
               </div>
 
-              <div className="pt-2">
+              <div className="pt-2 space-y-2">
+                {errors.products && (
+                  <p className="text-xs font-medium text-rose-600 text-center">{errors.products}</p>
+                )}
                 <button
                   type="button"
                   onClick={handleContinueFromProducts}
-                  className="w-full min-h-[50px] px-6 py-3 rounded-xl bg-[#efa4a9] hover:bg-[#e79298] border border-[#e59298] text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors shadow-xs"
+                  className={`w-full min-h-[50px] px-6 py-3 rounded-xl border text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors shadow-xs ${
+                    selectedProducts.length > 0
+                      ? 'bg-[#efa4a9] hover:bg-[#e79298] border-[#e59298]'
+                      : 'bg-stone-300 hover:bg-stone-400 border-stone-300'
+                  }`}
                 >
-                  <span>
-                    Continue to {selectedProducts[0]} Details ({selectedProducts.length} Selected)
-                  </span>
+                  <span>Continue</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
@@ -1276,7 +1311,6 @@ export default function App() {
             </div>
           ) : appStep === 'details' ? (() => {
             const activeProdMeta = PRODUCT_OPTIONS.find((p) => p.id === activeCategory);
-            const activeStepNumber = activeSelectedIndex >= 0 ? activeSelectedIndex + 1 : 1;
             const inputClass = (hasErr?: boolean) =>
               `w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border text-sm text-[#2F2F2E] placeholder:text-stone-400 transition-all focus:outline-none focus:ring-2 focus:ring-[#efa4a9]/25 focus:bg-white ${
                 hasErr
@@ -1289,7 +1323,9 @@ export default function App() {
             let activeSummaryRange = '';
             let activeSummaryStyle = '';
             if (activeCategory === 'Bra') {
-              activeSummaryRange = `UB ${bra.underbustRange} cm · OB ${bra.overbustRange} cm`;
+              const ubText = bra.underbustRange ? `UB ${bra.underbustRange} cm` : '';
+              const obText = bra.overbustRange ? `OB ${bra.overbustRange} cm` : '';
+              activeSummaryRange = [ubText, obText].filter(Boolean).join(' · ');
               activeSummaryStyle = bra.braTypes.length > 0 ? bra.braTypes.join(', ') : '';
             } else if (activeCategory === 'Panty') {
               activeSummaryRange = `Hip ${panty.hipRange} cm`;
@@ -1390,12 +1426,7 @@ export default function App() {
                         </div>
                       )}
                       <div className="min-w-0">
-                        <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#c7757b]">
-                          Product {activeStepNumber} of {selectedProducts.length}
-                          <span className="mx-1.5 text-stone-300">·</span>
-                          <span className="text-[#676765]">Fields marked * required</span>
-                        </div>
-                        <h1 className="font-editorial text-2xl sm:text-[32px] font-semibold text-[#2F2F2E] leading-tight mt-0.5">
+                        <h1 className="font-editorial text-2xl sm:text-[32px] font-semibold text-[#2F2F2E] leading-tight">
                           {activeCategory} Details &amp; Style Preferences
                         </h1>
                         {activeProdMeta && (
@@ -1422,18 +1453,22 @@ export default function App() {
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
                               <label htmlFor="bra-current-size" className={labelClass}>
-                                Current Bra Size
+                                Current Bra Size <span className="text-[#d45d66]">*</span>
                               </label>
                               <input
                                 id="bra-current-size"
                                 type="text"
                                 value={bra.currentSize}
-                                onChange={(e) =>
-                                  setBra((p) => ({ ...p, currentSize: e.target.value }))
-                                }
+                                onChange={(e) => {
+                                  clearError('braCurrentSize');
+                                  setBra((p) => ({ ...p, currentSize: e.target.value }));
+                                }}
                                 placeholder="e.g. 34B or 36C"
-                                className={inputClass()}
+                                className={inputClass(Boolean(errors.braCurrentSize))}
                               />
+                              {errors.braCurrentSize && (
+                                <p className="mt-1 text-xs text-rose-600">{errors.braCurrentSize}</p>
+                              )}
                             </div>
                             <div>
                               <label htmlFor="bra-brands" className={labelClass}>
@@ -1819,18 +1854,24 @@ export default function App() {
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
                               <label htmlFor="act-current-size" className={labelClass}>
-                                Current Activewear Size
+                                Current Activewear Size <span className="text-[#d45d66]">*</span>
                               </label>
                               <input
                                 id="act-current-size"
                                 type="text"
                                 value={activewear.currentSize}
-                                onChange={(e) =>
-                                  setActivewear((p) => ({ ...p, currentSize: e.target.value }))
-                                }
+                                onChange={(e) => {
+                                  clearError('activeCurrentSize');
+                                  setActivewear((p) => ({ ...p, currentSize: e.target.value }));
+                                }}
                                 placeholder="e.g. S, M, L, XL"
-                                className={inputClass()}
+                                className={inputClass(Boolean(errors.activeCurrentSize))}
                               />
+                              {errors.activeCurrentSize && (
+                                <p className="mt-1 text-xs text-rose-600">
+                                  {errors.activeCurrentSize}
+                                </p>
+                              )}
                             </div>
                             <div>
                               <label htmlFor="act-brands" className={labelClass}>
@@ -2038,6 +2079,7 @@ export default function App() {
                               maxCm: CATEGORY_RANGES.underbust.max,
                               onChangeCm: applyUnderbustCm,
                               onFocusZone: () => setBraFocusZone('underbust'),
+                              isSelected: Boolean(bra.underbustRange),
                             })}
 
                             <div className="grid grid-cols-4 gap-2">
@@ -2078,6 +2120,7 @@ export default function App() {
                               maxCm: overbustBounds.max,
                               onChangeCm: applyOverbustCm,
                               onFocusZone: () => setBraFocusZone('overbust'),
+                              isSelected: Boolean(bra.overbustRange),
                             })}
 
                             <div className="grid grid-cols-3 gap-2">
@@ -2424,10 +2467,20 @@ export default function App() {
                         <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#efa4a9]">
                           Live Size Match · {activeCategory}
                         </div>
-                        {activeCategory === 'Bra' && braSisterSizes.length > 0 ? (
-                          <div className="font-sans-clean text-lg font-bold tracking-wide text-white tabular-nums mt-1.5">
-                            {braSisterSizes.join(' · ')}
-                          </div>
+                        {activeCategory === 'Bra' ? (
+                          bra.recommendedSize && braSisterSizes.length > 0 ? (
+                            <div className="font-sans-clean text-lg font-bold tracking-wide text-white tabular-nums mt-1.5">
+                              {braSisterSizes.join(' · ')}
+                            </div>
+                          ) : (
+                            <div className="font-sans-clean text-sm font-medium text-white/85 mt-1.5">
+                              {!bra.underbustRange && !bra.overbustRange
+                                ? 'Select Underbust & Overbust'
+                                : !bra.underbustRange
+                                  ? 'Select Underbust measurement'
+                                  : 'Select Overbust measurement'}
+                            </div>
+                          )
                         ) : (
                           <div className="font-sans-clean text-sm font-medium text-white/85 mt-1.5">
                             Synced to SOIE fit chart

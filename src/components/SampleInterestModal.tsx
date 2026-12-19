@@ -42,17 +42,17 @@ export function SampleInterestModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="sample-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-xs"
     >
-      <div className="w-full max-w-lg rounded-2xl bg-white shadow-2xl overflow-hidden border border-stone-200 animate-step-in">
+      <div className="w-full max-w-lg max-h-[90dvh] flex flex-col rounded-2xl bg-white shadow-2xl overflow-hidden border border-stone-200 animate-step-in">
         {/* Modal Header (#efa4a9) */}
-        <div className="bg-[#efa4a9] px-6 py-5 text-white relative">
+        <div className="shrink-0 bg-[#efa4a9] px-5 sm:px-6 py-4 sm:py-5 text-white relative">
           <button
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
             aria-label="Close modal"
-            className="absolute top-4 right-4 min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full text-white/90 hover:bg-white/20 transition-colors"
+            className="absolute top-3.5 right-3.5 min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full text-white/90 hover:bg-white/20 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -62,13 +62,13 @@ export function SampleInterestModal({
           <p className="text-sm text-white/95 mt-1">
             Your response is very valuable to us.
           </p>
-          <p className="text-xs font-medium text-white/90 mt-2">
+          <p className="text-xs font-medium text-white/90 mt-1.5">
             Client: {clientName}
           </p>
         </div>
 
-        {/* Body */}
-        <div className="p-6 space-y-5">
+        {/* Scrollable Body */}
+        <div className="flex-1 overflow-y-auto no-scrollbar p-5 sm:p-6 space-y-4">
           <p className="text-sm sm:text-base text-[#2F2F2E] leading-relaxed">
             If you&apos;re interested in participating in our product fitting sessions, please select the product you would be interested in trying.
           </p>
@@ -94,7 +94,7 @@ export function SampleInterestModal({
                   key={option.id}
                   type="button"
                   onClick={() => toggleSample(option.id)}
-                  className={`w-full min-h-[48px] px-4 py-3 rounded-xl border text-left flex items-center justify-between transition-colors ${
+                  className={`w-full min-h-[46px] px-4 py-2.5 rounded-xl border text-left flex items-center justify-between transition-colors ${
                     checked
                       ? 'border-[#e59298] bg-[#efa4a9]/12 text-[#2F2F2E]'
                       : 'border-stone-200 bg-white hover:bg-[#F6F2F0] text-[#2F2F2E]'
@@ -114,32 +114,33 @@ export function SampleInterestModal({
               );
             })}
           </div>
+        </div>
 
-          <div className="pt-2 flex flex-col sm:flex-row gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSubmitting}
-              className="min-h-[48px] px-5 py-2.5 rounded-xl border border-stone-300 text-sm font-medium text-[#676765] hover:bg-[#F6F2F0] transition-colors whitespace-nowrap"
-            >
-              Back
-            </button>
-            <button
-              type="button"
-              disabled={isSubmitting}
-              onClick={() => onConfirmSave(selectedSamples)}
-              className="flex-1 min-h-[48px] px-6 py-2.5 rounded-xl bg-[#676765] hover:bg-[#575755] border border-[#555553] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-70 whitespace-nowrap"
-            >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Saving Consultation &amp; Generating PDF...</span>
-                </>
-              ) : (
-                <span>Final Submission &amp; Save</span>
-              )}
-            </button>
-          </div>
+        {/* Pinned Action Footer */}
+        <div className="shrink-0 px-5 sm:px-6 py-4 border-t border-stone-100 bg-white flex flex-col-reverse sm:flex-row gap-2.5 sm:gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="min-h-[48px] px-5 py-2.5 rounded-xl border border-stone-300 text-sm font-medium text-[#676765] hover:bg-[#F6F2F0] transition-colors whitespace-nowrap"
+          >
+            Back
+          </button>
+          <button
+            type="button"
+            disabled={isSubmitting}
+            onClick={() => onConfirmSave(selectedSamples)}
+            className="flex-1 min-h-[48px] px-6 py-2.5 rounded-xl bg-[#676765] hover:bg-[#575755] border border-[#555553] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-70 whitespace-nowrap"
+          >
+            {isSubmitting ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>Saving Consultation &amp; Generating PDF...</span>
+              </>
+            ) : (
+              <span>Final Submission &amp; Save</span>
+            )}
+          </button>
         </div>
       </div>
     </div>

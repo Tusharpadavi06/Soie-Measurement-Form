@@ -1,4 +1,4 @@
-import { CheckCircle2, Download, FileCheck2, Mail, RotateCcw, Sheet } from 'lucide-react';
+import { CheckCircle2, Download, FileCheck2, Mail, RotateCcw } from 'lucide-react';
 import type { ConsultationSubmission } from '../types/consultation';
 import { SoieLogo } from './SoieLogo';
 import { downloadConsultationPdf } from '../utils/pdfGenerator';
@@ -6,13 +6,12 @@ import { downloadConsultationPdf } from '../utils/pdfGenerator';
 interface SuccessReceiptProps {
   submission: ConsultationSubmission;
   onReset: () => void;
-  onOpenSetup: () => void;
+  onOpenSetup?: () => void;
 }
 
 export function SuccessReceipt({
   submission,
   onReset,
-  onOpenSetup,
 }: SuccessReceiptProps) {
   const recommendedCards: { product: string; size: string }[] = [];
   if (submission.bra) {
@@ -78,45 +77,19 @@ export function SuccessReceipt({
             </div>
           </div>
 
-          {/* PDF Copy, Thank-You Email & Google Sheet Delivery Strip */}
+          {/* PDF Copy & Thank-You Email Delivery Strip */}
           <div className="rounded-xl bg-[#F6F2F0] border border-stone-200/80 p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-2 text-sm font-semibold text-[#2F2F2E]">
-                <Mail
-                  className={`w-4 h-4 shrink-0 ${
-                    submission.deliveryStatus?.emailSent ? 'text-emerald-700' : 'text-amber-600'
-                  }`}
-                />
-                <span>
-                  {submission.deliveryStatus?.emailNote ||
-                    (submission.deliveryStatus?.emailSent
-                      ? `Thank-you email & PDF sent to ${submission.client.email}`
-                      : `PDF copy prepared for ${submission.client.email}`)}
-                </span>
-              </div>
-              <p className="text-xs text-[#676765] flex flex-wrap items-center gap-1.5">
-                <Sheet
-                  className={`w-3.5 h-3.5 shrink-0 ${
-                    submission.deliveryStatus?.sheetSynced ? 'text-emerald-700' : 'text-amber-600'
-                  }`}
-                />
-                <span>
-                  {submission.deliveryStatus?.sheetNote ||
-                    (submission.deliveryStatus?.sheetSynced
-                      ? 'Saved to Google Sheet.'
-                      : 'Not synced to Google Sheet — connect your Apps Script URL in Setup.')}
-                </span>
-                {(!submission.deliveryStatus?.sheetSynced ||
-                  !submission.deliveryStatus?.emailSent) && (
-                  <button
-                    type="button"
-                    onClick={onOpenSetup}
-                    className="underline font-semibold text-[#2F2F2E] hover:text-[#676765] ml-1"
-                  >
-                    Connect / Fix Sheet &amp; Email
-                  </button>
-                )}
-              </p>
+            <div className="flex items-center gap-2 text-sm font-semibold text-[#2F2F2E]">
+              <Mail
+                className={`w-4 h-4 shrink-0 ${
+                  submission.deliveryStatus?.emailSent ? 'text-emerald-700' : 'text-[#676765]'
+                }`}
+              />
+              <span>
+                {submission.deliveryStatus?.emailSent
+                  ? `Thank-you email & PDF sent to ${submission.client.email}`
+                  : `Personalized PDF fit report prepared for ${submission.client.email}`}
+              </span>
             </div>
 
             <button
