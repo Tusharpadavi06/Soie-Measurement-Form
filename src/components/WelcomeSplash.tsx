@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { BRAND_ASSETS } from '../data/sizingData';
-import { SoieLogo } from './SoieLogo';
 
 interface WelcomeSplashProps {
   onGetStarted: () => void;
@@ -39,15 +38,19 @@ export function WelcomeSplash({ onGetStarted }: WelcomeSplashProps) {
               <div className="w-full h-full bg-gradient-to-br from-[#efa4a9]/40 to-[#F6F2F0] absolute inset-0" />
             )}
 
-            {/* Contrast Scrim for crisp logo & mobile CTA */}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
+            {/* Contrast Scrim for crisp white logo & mobile CTA */}
+            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-black/15" />
 
-            {/* Overlaid SOIE Brand Mark + Mobile CTA */}
+            {/* Overlaid Bold White SOIE Logo + Mobile CTA */}
             <div className="relative z-10 h-full min-h-[500px] sm:min-h-[560px] p-6 sm:p-8 flex flex-col justify-end items-center text-center">
-              <SoieLogo variant="header" className="h-14 sm:h-16 mx-auto drop-shadow-md" />
-              <p className="mt-2 text-sm font-semibold tracking-wide text-white/95">
-                Fit &amp; Size Calculator
-              </p>
+              <div className="w-full flex flex-col items-center justify-center">
+                <span className="font-editorial font-bold text-5xl sm:text-6xl tracking-[0.28em] pl-[0.28em] text-white leading-none select-none drop-shadow-[0_3px_16px_rgba(0,0,0,0.5)]">
+                  SOIE
+                </span>
+                <p className="mt-2.5 text-sm sm:text-base font-semibold tracking-wide text-white drop-shadow-[0_1px_6px_rgba(0,0,0,0.45)]">
+                  Fit &amp; Size Calculator
+                </p>
+              </div>
 
               {/* Mobile primary CTA right on photo (matches reference screen) */}
               <div className="w-full mt-6 md:hidden">

@@ -108,8 +108,8 @@ const INITIAL_PANTY: PantyFormData = {
   pantyTypes: [],
   rises: [],
   preference: '',
-  hipRange: '89 - 97',
-  recommendedSize: 'M',
+  hipRange: '',
+  recommendedSize: '',
 };
 
 const INITIAL_SHAPEWEAR: ShapewearFormData = {
@@ -118,8 +118,8 @@ const INITIAL_SHAPEWEAR: ShapewearFormData = {
   styleNumber: '',
   shapewearTypes: [],
   preference: '',
-  hipRange: '90-97',
-  recommendedSize: 'M',
+  hipRange: '',
+  recommendedSize: '',
 };
 
 const INITIAL_SWIMWEAR: SwimwearFormData = {
@@ -128,8 +128,8 @@ const INITIAL_SWIMWEAR: SwimwearFormData = {
   styleNumber: '',
   swimwearTypes: [],
   preference: '',
-  measurementRange: '96 - 102',
-  recommendedSize: 'M',
+  measurementRange: '',
+  recommendedSize: '',
 };
 
 const INITIAL_ACTIVEWEAR: ActivewearFormData = {
@@ -138,8 +138,8 @@ const INITIAL_ACTIVEWEAR: ActivewearFormData = {
   styleNumber: '',
   activewearTypes: [],
   preference: '',
-  measurementRange: '94 - 100',
-  recommendedSize: 'M',
+  measurementRange: '',
+  recommendedSize: '',
 };
 
 const INITIAL_CYCLING: CyclingFormData = {
@@ -148,8 +148,8 @@ const INITIAL_CYCLING: CyclingFormData = {
   styleNumber: '',
   cyclingTypes: [],
   preference: '',
-  measurementRange: '95 - 100',
-  recommendedSize: 'M',
+  measurementRange: '',
+  recommendedSize: '',
 };
 
 const GUIDE_IMAGES_TO_PRELOAD = [
@@ -166,6 +166,7 @@ const GUIDE_IMAGES_TO_PRELOAD = [
   BRAND_ASSETS.catSwimwear3d,
   BRAND_ASSETS.catActivewear3d,
   BRAND_ASSETS.catCycling3d,
+  BRAND_ASSETS.clientStudioBanner,
 ];
 
 export default function App() {
@@ -886,32 +887,45 @@ export default function App() {
         !panty.currentSize.trim() ||
         !panty.brandsUsed.trim() ||
         panty.pantyTypes.length === 0 ||
-        panty.rises.length === 0
+        panty.rises.length === 0 ||
+        !panty.hipRange ||
+        !panty.recommendedSize
       );
     }
     if (cat === 'Shapewear') {
       return (
         !shapewear.currentSize.trim() ||
         !shapewear.brandsUsed.trim() ||
-        shapewear.shapewearTypes.length === 0
+        shapewear.shapewearTypes.length === 0 ||
+        !shapewear.hipRange ||
+        !shapewear.recommendedSize
       );
     }
     if (cat === 'Swimwear') {
       return (
         !swimwear.currentSize.trim() ||
         !swimwear.brandsUsed.trim() ||
-        swimwear.swimwearTypes.length === 0
+        swimwear.swimwearTypes.length === 0 ||
+        !swimwear.measurementRange ||
+        !swimwear.recommendedSize
       );
     }
     if (cat === 'Activewear') {
       return (
         !activewear.currentSize.trim() ||
         !activewear.brandsUsed.trim() ||
-        activewear.activewearTypes.length === 0
+        activewear.activewearTypes.length === 0 ||
+        !activewear.measurementRange ||
+        !activewear.recommendedSize
       );
     }
     if (cat === 'Cycling') {
-      return !cycling.brandsUsed.trim() || cycling.cyclingTypes.length === 0;
+      return (
+        !cycling.brandsUsed.trim() ||
+        cycling.cyclingTypes.length === 0 ||
+        !cycling.measurementRange ||
+        !cycling.recommendedSize
+      );
     }
     return false;
   };
@@ -1000,26 +1014,29 @@ export default function App() {
     );
   };
 
-  const renderHeader = (showBack = true) => (
+  const renderHeader = () => (
     <header className="shrink-0 z-40 bg-[#efa4a9] text-white shadow-sm">
-      <div className="max-w-6xl mx-auto px-3 sm:px-6 py-2 relative flex flex-col items-center justify-center text-center">
-        {showBack && (
-          <button
-            type="button"
-            onClick={handleBackNavigation}
-            aria-label="Go back"
-            className="absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-semibold inline-flex items-center gap-1 transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span className="hidden sm:inline">Back</span>
-          </button>
-        )}
+      <div className="max-w-6xl mx-auto px-3 sm:px-6 py-2.5 flex flex-col items-center justify-center text-center">
         <SoieLogo variant="header" className="h-8 sm:h-9 mx-auto" />
         <span className="mt-0.5 text-xs sm:text-sm font-bold tracking-wide text-white whitespace-nowrap">
           Fit &amp; Size Calculator
         </span>
       </div>
     </header>
+  );
+
+  const renderBackLink = () => (
+    <div className="mb-3 sm:mb-4">
+      <button
+        type="button"
+        onClick={handleBackNavigation}
+        aria-label="Go back"
+        className="group inline-flex items-center gap-1.5 py-1 pr-3 text-xs sm:text-sm font-semibold text-[#676765] hover:text-[#2F2F2E] transition-colors"
+      >
+        <ArrowLeft className="w-4 h-4 transition-transform duration-150 group-hover:-translate-x-0.5" />
+        <span>Back</span>
+      </button>
+    </div>
   );
 
   const renderFooter = () => (
@@ -1046,35 +1063,36 @@ export default function App() {
   if (appStep === 'client') {
     return (
       <div className="h-dvh overflow-hidden bg-[#F6F2F0] flex flex-col">
-        {renderHeader(true)}
+        {renderHeader()}
 
         <div
           ref={scrollContainerRef}
           className="flex-1 overflow-y-auto no-scrollbar flex flex-col justify-between"
         >
-          <main className="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-7 flex flex-col justify-center">
-            <section className="w-full grid grid-cols-1 lg:grid-cols-12 bg-white rounded-3xl border border-stone-200/80 shadow-[0_8px_36px_-14px_rgba(47,47,46,0.12)] overflow-hidden lg:min-h-[540px]">
-              {/* Left Editorial Studio Panel */}
-              <div className="relative lg:col-span-5 h-44 sm:h-52 lg:h-auto overflow-hidden bg-[#2F2F2E]">
+          <main className="flex-1 w-full max-w-5xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-3 sm:pt-4 pb-6 flex flex-col justify-center">
+            {renderBackLink()}
+            <section className="w-full bg-white rounded-3xl border border-stone-200/80 shadow-[0_8px_36px_-14px_rgba(47,47,46,0.12)] overflow-hidden">
+              {/* Top Full-Width HD Group Studio Header Image */}
+              <div className="relative w-full h-56 sm:h-72 md:h-80 lg:h-[360px] overflow-hidden bg-[#F5F4F2]">
                 <img
-                  src={BRAND_ASSETS.welcomeHero}
-                  alt="SOIE intimate wear studio"
+                  src={BRAND_ASSETS.clientStudioBanner}
+                  alt="SOIE Fit Studio collection"
                   loading="eager"
                   referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover object-top"
+                  className="w-full h-full object-cover object-[center_12%]"
                 />
-                <div className="absolute inset-0 bg-[#2F2F2E]/45" />
-                <div className="absolute inset-0 flex items-center justify-center p-6 text-center">
-                  <h2 className="font-editorial text-2xl sm:text-3xl lg:text-4xl font-semibold tracking-[0.08em] text-white drop-shadow-sm">
+                <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/55 via-black/20 to-transparent pointer-events-none" />
+                <div className="absolute inset-x-0 bottom-0 flex items-center justify-center pb-4 sm:pb-5 px-4 text-center">
+                  <h2 className="font-editorial text-2xl sm:text-3xl font-semibold tracking-[0.1em] text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]">
                     SOIE Fit Studio
                   </h2>
                 </div>
               </div>
 
-              {/* Right Full-Width Client Information Form */}
-              <div className="lg:col-span-7 p-6 sm:p-10 lg:p-12 xl:p-14 flex flex-col justify-center">
-                <div className="w-full space-y-7">
-                  <div className="pb-4 border-b border-stone-200/80">
+              {/* Full-Width Client Information Form */}
+              <div className="p-6 sm:p-8 lg:p-10">
+                <div className="w-full space-y-6">
+                  <div className="pb-3.5 border-b border-stone-200/80">
                     <h1 className="font-editorial text-3xl sm:text-4xl font-semibold text-[#2F2F2E] leading-tight">
                       Client Information
                     </h1>
@@ -1206,13 +1224,14 @@ export default function App() {
   if (appStep === 'products') {
     return (
       <div className="h-dvh overflow-hidden bg-[#F6F2F0] flex flex-col">
-        {renderHeader(true)}
+        {renderHeader()}
 
         <div
           ref={scrollContainerRef}
           className="flex-1 overflow-y-auto no-scrollbar flex flex-col justify-between"
         >
-          <main className="flex-1 w-full max-w-5xl mx-auto px-3.5 sm:px-6 py-5 sm:py-8">
+          <main className="flex-1 w-full max-w-5xl mx-auto px-3.5 sm:px-6 pt-3 sm:pt-4 pb-6">
+            {renderBackLink()}
             <section className="bg-white rounded-3xl border border-stone-200/80 shadow-[0_2px_24px_-8px_rgba(47,47,46,0.08)] p-5 sm:p-8 space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-stone-200/80">
                 <h1 className="font-editorial text-2xl sm:text-3xl font-semibold text-[#2F2F2E]">
@@ -1318,13 +1337,14 @@ export default function App() {
   // PAGE 4 (DETAILS & MEASUREMENTS) & PAGE 5 (FINAL RESULTS / RECEIPT)
   return (
     <div className="h-dvh overflow-hidden bg-[#F6F2F0] flex flex-col">
-      {renderHeader(!submittedRecord)}
+      {renderHeader()}
 
       <div
         ref={scrollContainerRef}
         className="flex-1 overflow-y-auto no-scrollbar flex flex-col justify-between"
       >
-        <main className="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 py-4 sm:py-6">
+        <main className="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 pt-3 sm:pt-4 pb-6">
+          {!submittedRecord && renderBackLink()}
           {submittedRecord ? (
             <div className="max-w-4xl mx-auto">
               <SuccessReceipt
@@ -1352,22 +1372,28 @@ export default function App() {
               activeSummaryRange = [ubText, obText].filter(Boolean).join(' · ');
               activeSummaryStyle = bra.braTypes.length > 0 ? bra.braTypes.join(', ') : '';
             } else if (activeCategory === 'Panty') {
-              activeSummaryRange = `Hip ${panty.hipRange} cm`;
+              activeSummaryRange = panty.hipRange ? `Hip ${panty.hipRange} cm` : '';
               activeSummaryStyle = panty.pantyTypes.length > 0 ? panty.pantyTypes.join(', ') : '';
             } else if (activeCategory === 'Shapewear') {
-              activeSummaryRange = `Hip ${shapewear.hipRange} cm`;
+              activeSummaryRange = shapewear.hipRange ? `Hip ${shapewear.hipRange} cm` : '';
               activeSummaryStyle =
                 shapewear.shapewearTypes.length > 0 ? shapewear.shapewearTypes.join(', ') : '';
             } else if (activeCategory === 'Swimwear') {
-              activeSummaryRange = `${swimwear.measurementRange} cm`;
+              activeSummaryRange = swimwear.measurementRange
+                ? `${swimwear.measurementRange} cm`
+                : '';
               activeSummaryStyle =
                 swimwear.swimwearTypes.length > 0 ? swimwear.swimwearTypes.join(', ') : '';
             } else if (activeCategory === 'Activewear') {
-              activeSummaryRange = `${activewear.measurementRange} cm`;
+              activeSummaryRange = activewear.measurementRange
+                ? `${activewear.measurementRange} cm`
+                : '';
               activeSummaryStyle =
                 activewear.activewearTypes.length > 0 ? activewear.activewearTypes.join(', ') : '';
             } else if (activeCategory === 'Cycling') {
-              activeSummaryRange = `${cycling.measurementRange} cm`;
+              activeSummaryRange = cycling.measurementRange
+                ? `${cycling.measurementRange} cm`
+                : '';
               activeSummaryStyle =
                 cycling.cyclingTypes.length > 0 ? cycling.cyclingTypes.join(', ') : '';
             }
@@ -2194,6 +2220,7 @@ export default function App() {
                               minCm: CATEGORY_RANGES.pantyHip.min,
                               maxCm: CATEGORY_RANGES.pantyHip.max,
                               onChangeCm: applyPantyHipCm,
+                              isSelected: Boolean(panty.hipRange),
                             })}
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                               {PANTY_HIP_OPTIONS.map((opt) => {
@@ -2247,6 +2274,7 @@ export default function App() {
                               minCm: CATEGORY_RANGES.shapewearHip.min,
                               maxCm: CATEGORY_RANGES.shapewearHip.max,
                               onChangeCm: applyShapewearHipCm,
+                              isSelected: Boolean(shapewear.hipRange),
                             })}
                             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                               {SHAPEWEAR_HIP_OPTIONS.map((opt) => {
@@ -2302,6 +2330,7 @@ export default function App() {
                               minCm: CATEGORY_RANGES.swimwear.min,
                               maxCm: CATEGORY_RANGES.swimwear.max,
                               onChangeCm: applySwimwearCm,
+                              isSelected: Boolean(swimwear.measurementRange),
                             })}
                             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                               {SWIMWEAR_SIZE_OPTIONS.map((opt) => {
@@ -2355,6 +2384,7 @@ export default function App() {
                               minCm: CATEGORY_RANGES.activewear.min,
                               maxCm: CATEGORY_RANGES.activewear.max,
                               onChangeCm: applyActivewearCm,
+                              isSelected: Boolean(activewear.measurementRange),
                             })}
                             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                               {ACTIVEWEAR_SIZE_OPTIONS.map((opt) => {
@@ -2408,6 +2438,7 @@ export default function App() {
                               minCm: CATEGORY_RANGES.cycling.min,
                               maxCm: CATEGORY_RANGES.cycling.max,
                               onChangeCm: applyCyclingCm,
+                              isSelected: Boolean(cycling.measurementRange),
                             })}
                             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                               {CYCLING_SIZE_OPTIONS.map((opt) => {
@@ -2507,7 +2538,9 @@ export default function App() {
                           )
                         ) : (
                           <div className="font-sans-clean text-sm font-medium text-white/85 mt-1.5">
-                            Synced to SOIE fit chart
+                            {activeSizesMap[activeCategory]
+                              ? 'Synced to SOIE fit chart'
+                              : 'Select measurement to view size'}
                           </div>
                         )}
                         {activeSummaryRange && (

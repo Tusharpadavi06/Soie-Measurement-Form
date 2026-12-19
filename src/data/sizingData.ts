@@ -19,6 +19,7 @@ export const BRAND_ASSETS = {
   catActivewear3d: '/src/assets/images/cat_activewear_real_1797615298313.jpg',
   catCycling3d: '/src/assets/images/cat_cycling_real_1797615298441.jpg',
   welcomeHero: '/src/assets/images/soie_welcome_hero_1797597653287.jpg',
+  clientStudioBanner: '/assets/aistudio/image_d42af8f1.png',
 };
 
 export const PRODUCT_OPTIONS: {
