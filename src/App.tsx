@@ -59,6 +59,7 @@ import {
   type MeasurementUnit,
 } from './utils/sizeCalculator';
 import { buildConsultationPdf } from './utils/pdfGenerator';
+import { DEFAULT_GOOGLE_SCRIPT_URL } from './utils/googleAppsScriptTemplate';
 import { SoieLogo } from './components/SoieLogo';
 import { CategoryGuideCard } from './components/CategoryGuideCard';
 import { MultiSelectDropdown } from './components/MultiSelectDropdown';
@@ -67,6 +68,8 @@ import { SuccessReceipt } from './components/SuccessReceipt';
 import { SheetEmailSetupModal } from './components/SheetEmailSetupModal';
 import { SizeChartsModal } from './components/SizeChartsModal';
 import { WelcomeSplash } from './components/WelcomeSplash';
+
+const ENV_GOOGLE_SCRIPT_URL = (import.meta.env.VITE_GOOGLE_SCRIPT_URL || '').trim();
 
 const PRODUCT_ORDER: ProductCategory[] = [
   'Bra',
@@ -209,7 +212,12 @@ export default function App() {
     }
   });
   const [scriptUrl, setScriptUrl] = useState<string>(() => {
-    return localStorage.getItem(STORAGE_KEY_SCRIPT_URL) || '';
+    return (
+      localStorage.getItem(STORAGE_KEY_SCRIPT_URL) ||
+      ENV_GOOGLE_SCRIPT_URL ||
+      DEFAULT_GOOGLE_SCRIPT_URL ||
+      ''
+    );
   });
 
   const resultsRef = useRef<HTMLDivElement>(null);
@@ -226,6 +234,10 @@ export default function App() {
       img.referrerPolicy = 'no-referrer';
       img.src = src;
     });
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('setup') === '1') {
+      setSetupModalOpen(true);
+    }
   }, []);
 
   const overbustOptions = useMemo(
@@ -719,7 +731,11 @@ export default function App() {
       // ignore quota errors
     }
 
-    const activeScriptUrl = scriptUrl.trim();
+    const activeScriptUrl = (
+      scriptUrl ||
+      ENV_GOOGLE_SCRIPT_URL ||
+      DEFAULT_GOOGLE_SCRIPT_URL
+    ).trim();
     let resolvedServer: {
       ok?: boolean;
       emailSent?: boolean;
@@ -739,14 +755,18 @@ export default function App() {
           pdfFilename,
         }),
       });
-      if (serverRes.ok) {
-        resolvedServer = await serverRes.json();
+      const contentType = serverRes.headers.get('content-type') || '';
+      if (serverRes.ok && contentType.includes('application/json')) {
+        const parsed = await serverRes.json();
+        if (parsed && typeof parsed === 'object' && 'ok' in parsed) {
+          resolvedServer = parsed;
+        }
       }
     } catch {
       resolvedServer = null;
     }
 
-    // Browser-only fallback ONLY if Express backend could not be reached directly
+    // Direct browser-to-Apps-Script fallback (used automatically on Netlify / static hosts)
     if (!resolvedServer && activeScriptUrl) {
       try {
         await fetch(activeScriptUrl, {
@@ -781,6 +801,10 @@ export default function App() {
         resolvedServer?.sheetNote ||
         'Saved locally only — paste your Google Apps Script URL in Sheet & Email Setup.',
     };
+
+    if (!submission.deliveryStatus.sheetSynced) {
+      console.warn('SOIE Google Sheet sync notice:', submission.deliveryStatus.sheetNote);
+    }
 
     setIsSubmitting(false);
     setSampleModalOpen(false);

@@ -67,23 +67,39 @@ export function SheetEmailSetupModal({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ scriptUrl: trimmed }),
       });
-      const data = (await res.json()) as { ok?: boolean; error?: string };
-      if (data.ok) {
-        onSaveScriptUrl(trimmed);
-        setTestResult({
-          ok: true,
-          text: 'Connected! Google Sheet & Thank-You Email webhook is active and saved.',
-        });
-      } else {
-        setTestResult({
-          ok: false,
-          text: data.error || 'Apps Script rejected the ping. Re-deploy with "Who has access: Anyone".',
-        });
+      const contentType = res.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        const data = (await res.json()) as { ok?: boolean; error?: string };
+        if (data.ok) {
+          onSaveScriptUrl(trimmed);
+          setTestResult({
+            ok: true,
+            text: 'Connected! Google Sheet & Thank-You Email webhook is active and saved.',
+          });
+        } else {
+          setTestResult({
+            ok: false,
+            text: data.error || 'Apps Script rejected the ping. Re-deploy with "Who has access: Anyone".',
+          });
+        }
+        return;
       }
+      // Static host fallback (e.g. Netlify)
+      await fetch(trimmed, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ ping: true }),
+      });
+      onSaveScriptUrl(trimmed);
+      setTestResult({
+        ok: true,
+        text: 'URL saved & ping dispatched from browser (static host mode). Submit a test form to confirm row + email.',
+      });
     } catch {
       setTestResult({
         ok: false,
-        text: 'Could not reach server to test that URL. Check your URL and try again.',
+        text: 'Could not reach that URL. Verify it starts with https://script.google.com/macros/s/ and ends with /exec.',
       });
     } finally {
       setTesting(false);
