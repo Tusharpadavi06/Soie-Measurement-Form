@@ -6,6 +6,7 @@ import {
   BookOpen,
   Check,
   Edit3,
+  Home,
   Mail,
   Phone,
   Send,
@@ -1025,8 +1026,8 @@ export default function App() {
     </header>
   );
 
-  const renderBackLink = () => (
-    <div className="mb-3 sm:mb-4">
+  const renderBackLink = (showHome = false) => (
+    <div className="mb-3 sm:mb-4 flex items-center justify-between gap-3">
       <button
         type="button"
         onClick={handleBackNavigation}
@@ -1036,6 +1037,21 @@ export default function App() {
         <ArrowLeft className="w-4 h-4 transition-transform duration-150 group-hover:-translate-x-0.5" />
         <span>Back</span>
       </button>
+      {showHome && (
+        <button
+          type="button"
+          onClick={() => {
+            setErrors({});
+            setAppStep('products');
+            scrollToTop();
+          }}
+          aria-label="Go to Home (Products Included in this Consultation)"
+          className="group inline-flex items-center gap-1.5 py-1 pl-3 text-xs sm:text-sm font-semibold text-[#676765] hover:text-[#2F2F2E] transition-colors"
+        >
+          <Home className="w-4 h-4 transition-transform duration-150 group-hover:scale-105" />
+          <span>Home</span>
+        </button>
+      )}
     </div>
   );
 
@@ -1344,7 +1360,7 @@ export default function App() {
         className="flex-1 overflow-y-auto no-scrollbar flex flex-col justify-between"
       >
         <main className="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 pt-3 sm:pt-4 pb-6">
-          {!submittedRecord && renderBackLink()}
+          {!submittedRecord && renderBackLink(appStep === 'results')}
           {submittedRecord ? (
             <div className="max-w-4xl mx-auto">
               <SuccessReceipt

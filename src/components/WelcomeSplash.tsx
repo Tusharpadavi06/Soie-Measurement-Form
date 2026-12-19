@@ -76,9 +76,8 @@ export function WelcomeSplash({ onGetStarted }: WelcomeSplashProps) {
                 Discover Your Exact SOIE Size
               </h2>
               <p className="text-sm text-[#676765] leading-relaxed">
-                Select from Bra, Panty, Shapewear, Swimwear, Activewear, and Cycling to get
-                precision size recommendations, alternate fit options, and a downloadable PDF
-                consultation record.
+                Find your perfect fit across categories with personalised size recommendations,
+                alternate fit suggestions and a downloadable PDF record
               </p>
             </div>
 

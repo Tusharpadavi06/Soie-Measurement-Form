@@ -17,7 +17,7 @@ export const BRAND_ASSETS = {
   catShapewear3d: '/src/assets/images/cat_shapewear_real_1797615296953.jpg',
   catSwimwear3d: '/src/assets/images/cat_swimwear_real_1797615297242.jpg',
   catActivewear3d: '/src/assets/images/cat_activewear_real_1797615298313.jpg',
-  catCycling3d: '/src/assets/images/cat_cycling_real_1797615298441.jpg',
+  catCycling3d: '/assets/aistudio/image_1c4ba8fb_e78244c1.jpg',
   welcomeHero: '/src/assets/images/soie_welcome_hero_1797597653287.jpg',
   clientStudioBanner: '/assets/aistudio/image_d42af8f1.png',
 };
