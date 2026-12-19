@@ -53,6 +53,7 @@ import {
   getBraSisterSizes,
   getRangeBoundsForList,
   inchesToCm,
+  matchCyclingWaistCm,
   matchOverbustCm,
   matchRangeOptionCm,
   matchUnderbustCm,
@@ -149,6 +150,7 @@ const INITIAL_CYCLING: CyclingFormData = {
   styleNumber: '',
   cyclingTypes: [],
   preference: '',
+  waistCm: '',
   measurementRange: '',
   recommendedSize: '',
 };
@@ -186,7 +188,8 @@ export default function App() {
   const [shapewearHipCm, setShapewearHipCm] = useState<number>(93.5);
   const [swimwearCm, setSwimwearCm] = useState<number>(99);
   const [activewearCm, setActivewearCm] = useState<number>(97);
-  const [cyclingCm, setCyclingCm] = useState<number>(97.5);
+  const [cyclingWaistCm, setCyclingWaistCm] = useState<number>(71.12);
+  const [cyclingCm, setCyclingCm] = useState<number>(93.5);
 
   const [client, setClient] = useState<ClientInfo>(INITIAL_CLIENT);
   const [bra, setBra] = useState<BraFormData>(INITIAL_BRA);
@@ -439,12 +442,27 @@ export default function App() {
     }));
   };
 
+  const applyCyclingWaistCm = (cmVal: number) => {
+    clearError('cycSize');
+    setCyclingWaistCm(cmVal);
+    const matched = matchCyclingWaistCm(cmVal);
+    setCyclingCm(parseRangeBounds(matched.range).mid);
+    setCycling((prev) => ({
+      ...prev,
+      waistCm: matched.waistCm,
+      measurementRange: matched.range,
+      recommendedSize: matched.size,
+    }));
+  };
+
   const applyCyclingCm = (cmVal: number) => {
     clearError('cycSize');
     setCyclingCm(cmVal);
     const matched = matchRangeOptionCm(cmVal, CYCLING_SIZE_OPTIONS);
+    setCyclingWaistCm(Number(matched.waistCm));
     setCycling((prev) => ({
       ...prev,
+      waistCm: matched.waistCm,
       measurementRange: matched.range,
       recommendedSize: matched.size,
     }));
@@ -834,7 +852,8 @@ export default function App() {
     setShapewearHipCm(93.5);
     setSwimwearCm(99);
     setActivewearCm(97);
-    setCyclingCm(97.5);
+    setCyclingWaistCm(71.12);
+    setCyclingCm(93.5);
     setClient(INITIAL_CLIENT);
     setBra(INITIAL_BRA);
     setPanty(INITIAL_PANTY);
@@ -1408,7 +1427,7 @@ export default function App() {
                 activewear.activewearTypes.length > 0 ? activewear.activewearTypes.join(', ') : '';
             } else if (activeCategory === 'Cycling') {
               activeSummaryRange = cycling.measurementRange
-                ? `${cycling.measurementRange} cm`
+                ? `${cycling.waistCm ? `Waist ${cycling.waistCm} cm · ` : ''}Fit Hip ${cycling.measurementRange} cm`
                 : '';
               activeSummaryStyle =
                 cycling.cyclingTypes.length > 0 ? cycling.cyclingTypes.join(', ') : '';
@@ -2446,57 +2465,113 @@ export default function App() {
                         )}
 
                         {activeCategory === 'Cycling' && (
-                          <>
-                            {renderSliderControl({
-                              id: 'slider-cycling-hip',
-                              label: 'Hip / Fit Measurement',
-                              cmValue: cyclingCm,
-                              minCm: CATEGORY_RANGES.cycling.min,
-                              maxCm: CATEGORY_RANGES.cycling.max,
-                              onChangeCm: applyCyclingCm,
-                              isSelected: Boolean(cycling.measurementRange),
-                            })}
-                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                              {CYCLING_SIZE_OPTIONS.map((opt) => {
-                                const active = cycling.measurementRange === opt.range;
-                                return (
-                                  <button
-                                    key={opt.range}
-                                    type="button"
-                                    aria-pressed={active}
-                                    onClick={() => {
-                                      clearError('cycSize');
-                                      setCyclingCm(parseRangeBounds(opt.range).mid);
-                                      setCycling((prev) => ({
-                                        ...prev,
-                                        measurementRange: opt.range,
-                                        recommendedSize: opt.size,
-                                      }));
-                                    }}
+                          <div className="space-y-5">
+                            <div className="space-y-2.5">
+                              {renderSliderControl({
+                                id: 'slider-cycling-waist',
+                                label: 'Waist Measurement',
+                                cmValue: cyclingWaistCm,
+                                minCm: CATEGORY_RANGES.cyclingWaist.min,
+                                maxCm: CATEGORY_RANGES.cyclingWaist.max,
+                                onChangeCm: applyCyclingWaistCm,
+                                isSelected: Boolean(cycling.waistCm),
+                              })}
+                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                {CYCLING_SIZE_OPTIONS.map((opt) => {
+                                  const active = cycling.waistCm === opt.waistCm;
+                                  return (
+                                    <button
+                                      key={`waist-${opt.size}`}
+                                      type="button"
+                                      aria-pressed={active}
+                                      onClick={() => {
+                                        clearError('cycSize');
+                                        setCyclingWaistCm(Number(opt.waistCm));
+                                        setCyclingCm(parseRangeBounds(opt.range).mid);
+                                        setCycling((prev) => ({
+                                          ...prev,
+                                          waistCm: opt.waistCm,
+                                          measurementRange: opt.range,
+                                          recommendedSize: opt.size,
+                                        }));
+                                      }}
                                       className={`min-h-[46px] px-2 py-2 rounded-xl border text-center transition-all flex flex-col items-center justify-center ${
                                         active
                                           ? 'bg-[#efa4a9] border-[#e59298] text-white shadow-sm'
                                           : 'bg-[#FBF9F8] border-stone-200/90 hover:bg-white hover:border-[#efa4a9] text-[#2F2F2E]'
                                       }`}
-                                  >
-                                    <span className="text-xs font-semibold tabular-nums">
-                                      {opt.range}
-                                    </span>
-                                    <span
-                                      className={`text-[10px] ${
-                                        active ? 'text-white/90' : 'text-[#676765]'
+                                    >
+                                      <span className="text-xs font-semibold tabular-nums">
+                                        {opt.waistCm}
+                                      </span>
+                                      <span
+                                        className={`text-[10px] ${
+                                          active ? 'text-white/90' : 'text-[#676765]'
+                                        }`}
+                                      >
+                                        cm · {opt.size}
+                                      </span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+
+                            <div className="pt-4 border-t border-stone-200/70 space-y-2.5">
+                              {renderSliderControl({
+                                id: 'slider-cycling-hip',
+                                label: 'Fit Hip Measurement',
+                                cmValue: cyclingCm,
+                                minCm: CATEGORY_RANGES.cycling.min,
+                                maxCm: CATEGORY_RANGES.cycling.max,
+                                onChangeCm: applyCyclingCm,
+                                isSelected: Boolean(cycling.measurementRange),
+                              })}
+                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                {CYCLING_SIZE_OPTIONS.map((opt) => {
+                                  const active = cycling.measurementRange === opt.range;
+                                  return (
+                                    <button
+                                      key={`hip-${opt.size}`}
+                                      type="button"
+                                      aria-pressed={active}
+                                      onClick={() => {
+                                        clearError('cycSize');
+                                        setCyclingCm(parseRangeBounds(opt.range).mid);
+                                        setCyclingWaistCm(Number(opt.waistCm));
+                                        setCycling((prev) => ({
+                                          ...prev,
+                                          waistCm: opt.waistCm,
+                                          measurementRange: opt.range,
+                                          recommendedSize: opt.size,
+                                        }));
+                                      }}
+                                      className={`min-h-[46px] px-2 py-2 rounded-xl border text-center transition-all flex flex-col items-center justify-center ${
+                                        active
+                                          ? 'bg-[#efa4a9] border-[#e59298] text-white shadow-sm'
+                                          : 'bg-[#FBF9F8] border-stone-200/90 hover:bg-white hover:border-[#efa4a9] text-[#2F2F2E]'
                                       }`}
                                     >
-                                      cm
-                                    </span>
-                                  </button>
-                                );
-                              })}
+                                      <span className="text-xs font-semibold tabular-nums">
+                                        {opt.range}
+                                      </span>
+                                      <span
+                                        className={`text-[10px] ${
+                                          active ? 'text-white/90' : 'text-[#676765]'
+                                        }`}
+                                      >
+                                        cm · {opt.size}
+                                      </span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
                             </div>
+
                             {errors.cycSize && (
                               <p className="text-xs text-rose-600 font-medium">{errors.cycSize}</p>
                             )}
-                          </>
+                          </div>
                         )}
 
                         {/* MOBILE / TABLET ACTION BUTTON */}
@@ -2673,7 +2748,7 @@ export default function App() {
                             : ''
                         }`;
                       } else if (cat === 'Cycling') {
-                        subDetail = `Measure: ${cycling.measurementRange} cm${
+                        subDetail = `${cycling.waistCm ? `Waist: ${cycling.waistCm} cm · ` : ''}Fit Hip: ${cycling.measurementRange} cm${
                           cycling.cyclingTypes.length > 0
                             ? ` · ${cycling.cyclingTypes.join(', ')}`
                             : ''

@@ -211,7 +211,10 @@ export function buildConsultationPdf(submission: ConsultationSubmission): {
       ['Style Number', submission.cycling.styleNumber || 'Not specified'],
       ['Cycling Apparel Type', submission.cycling.cyclingTypes.join(', ')],
       ['Preference', submission.cycling.preference || 'None'],
-      ['Hip / Fit Measure', `${submission.cycling.measurementRange} cm`],
+      [
+        'Waist & Fit Hip',
+        `${submission.cycling.waistCm ? `Waist: ${submission.cycling.waistCm} cm | ` : ''}Fit Hip: ${submission.cycling.measurementRange} cm`,
+      ],
       ['Recommended SOIE Size', submission.cycling.recommendedSize],
     ]);
   }

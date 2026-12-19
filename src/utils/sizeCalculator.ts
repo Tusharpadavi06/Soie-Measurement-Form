@@ -57,12 +57,25 @@ export function matchOverbustCm(cm: number, band: number | null): OverbustOption
   return best;
 }
 
-export function matchRangeOptionCm(cm: number, options: HipSizeOption[]): HipSizeOption {
+export function matchRangeOptionCm<T extends HipSizeOption>(cm: number, options: T[]): T {
   let best = options[0];
   let bestDist = Infinity;
   for (const opt of options) {
     const { mid } = parseRangeBounds(opt.range);
     const dist = Math.abs(cm - mid);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = opt;
+    }
+  }
+  return best;
+}
+
+export function matchCyclingWaistCm(waistCm: number) {
+  let best = CYCLING_SIZE_OPTIONS[0];
+  let bestDist = Infinity;
+  for (const opt of CYCLING_SIZE_OPTIONS) {
+    const dist = Math.abs(waistCm - Number(opt.waistCm));
     if (dist < bestDist) {
       bestDist = dist;
       best = opt;
@@ -109,4 +122,8 @@ export const CATEGORY_RANGES = {
   swimwear: getRangeBoundsForList(SWIMWEAR_SIZE_OPTIONS),
   activewear: getRangeBoundsForList(ACTIVEWEAR_SIZE_OPTIONS),
   cycling: getRangeBoundsForList(CYCLING_SIZE_OPTIONS),
+  cyclingWaist: {
+    min: Number(CYCLING_SIZE_OPTIONS[0].waistCm),
+    max: Number(CYCLING_SIZE_OPTIONS[CYCLING_SIZE_OPTIONS.length - 1].waistCm),
+  },
 };

@@ -74,6 +74,7 @@ export interface CyclingFormData {
   styleNumber: string;
   cyclingTypes: string[];
   preference: string;
+  waistCm?: string;
   measurementRange: string;
   recommendedSize: string;
 }

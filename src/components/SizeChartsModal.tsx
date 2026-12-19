@@ -150,14 +150,21 @@ export function SizeChartsModal({
           {tab !== 'Bra' && (
             <div className="space-y-3">
               <p className="text-xs text-[#676765]">
-                Wrap measuring tape around the fullest hip line in centimetres (cm) to find your SOIE {tab} size.
+                {tab === 'Cycling'
+                  ? 'Measure your natural waist and fullest hip line in centimetres (cm) to find your SOIE Cycling size.'
+                  : `Wrap measuring tape around the fullest hip line in centimetres (cm) to find your SOIE ${tab} size.`}
               </p>
               <div className="overflow-x-auto border border-stone-200 rounded-xl">
                 <table className="w-full text-left border-collapse text-sm">
                   <thead>
                     <tr className="bg-[#F6F2F0] text-[#2F2F2E] border-b border-stone-200">
                       <th className="px-4 py-3 font-semibold">SOIE Size</th>
-                      <th className="px-4 py-3 font-semibold">Measurement Range (cm)</th>
+                      {tab === 'Cycling' && (
+                        <th className="px-4 py-3 font-semibold">Waist (cm)</th>
+                      )}
+                      <th className="px-4 py-3 font-semibold">
+                        {tab === 'Cycling' ? 'Fit Hip (cm)' : 'Measurement Range (cm)'}
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-stone-100 tabular-nums">
@@ -178,6 +185,11 @@ export function SizeChartsModal({
                           className={isMatch ? 'bg-[#efa4a9]/20 font-semibold' : 'bg-white'}
                         >
                           <td className="px-4 py-2.5 text-[#2F2F2E] font-bold">{opt.size}</td>
+                          {tab === 'Cycling' && (
+                            <td className="px-4 py-2.5 text-[#676765]">
+                              {opt.waistCm ? `${opt.waistCm} cm` : '—'}
+                            </td>
+                          )}
                           <td className="px-4 py-2.5 text-[#676765]">{opt.range} cm</td>
                         </tr>
                       );

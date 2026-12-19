@@ -160,7 +160,7 @@ function doPost(e) {
           ts, subId, client.fullName || '', client.contactNumber || '', client.email || '',
           'Cycling', data.cycling.currentSize || '', data.cycling.brandsUsed || '', data.cycling.styleNumber || '',
           (data.cycling.cyclingTypes || []).join(', '), '', data.cycling.preference || '',
-          'Body: ' + (data.cycling.measurementRange || '') + ' cm', data.cycling.recommendedSize || '',
+          (data.cycling.waistCm ? 'Waist: ' + data.cycling.waistCm + ' cm | ' : '') + 'Fit Hip: ' + (data.cycling.measurementRange || '') + ' cm', data.cycling.recommendedSize || '',
           sampleList.indexOf('Cycling Sample') !== -1 ? 'Yes' : 'No'
         ]);
         rowsAdded++;

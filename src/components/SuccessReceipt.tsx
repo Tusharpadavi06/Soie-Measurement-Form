@@ -457,9 +457,12 @@ export function SuccessReceipt({
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-xs text-[#676765]">Measurement Range</dt>
+                      <dt className="text-xs text-[#676765]">Measurements</dt>
                       <dd className="font-medium mt-0.5 tabular-nums">
-                        {submission.cycling.measurementRange} cm
+                        {submission.cycling.waistCm
+                          ? `Waist ${submission.cycling.waistCm} cm · `
+                          : ''}
+                        Fit Hip {submission.cycling.measurementRange} cm
                       </dd>
                     </div>
                     {submission.cycling.preference && (

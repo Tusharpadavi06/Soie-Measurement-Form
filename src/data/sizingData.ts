@@ -139,6 +139,7 @@ export function getOverbustOptionsForBand(band: number | null): OverbustOption[]
 export interface HipSizeOption {
   range: string;
   size: string;
+  waistCm?: string;
 }
 
 export const PANTY_HIP_OPTIONS: HipSizeOption[] = [
@@ -161,7 +162,7 @@ export const SHAPEWEAR_HIP_OPTIONS: HipSizeOption[] = [
   { range: '119-127', size: '3XL' },
 ];
 
-// Provisional standard size charts for Swimwear, Activewear, Cycling (ready to swap when exact SOIE charts are supplied)
+// Provisional standard size charts for Swimwear & Activewear
 export const SWIMWEAR_SIZE_OPTIONS: HipSizeOption[] = [
   { range: '82 - 88', size: 'XS' },
   { range: '89 - 95', size: 'S' },
@@ -180,13 +181,15 @@ export const ACTIVEWEAR_SIZE_OPTIONS: HipSizeOption[] = [
   { range: '117 - 124', size: '2XL' },
 ];
 
-export const CYCLING_SIZE_OPTIONS: HipSizeOption[] = [
-  { range: '82 - 88', size: 'XS' },
-  { range: '89 - 94', size: 'S' },
-  { range: '95 - 100', size: 'M' },
-  { range: '101 - 107', size: 'L' },
-  { range: '108 - 114', size: 'XL' },
-  { range: '115 - 122', size: '2XL' },
+export const CYCLING_SIZE_OPTIONS: (HipSizeOption & { waistCm: string })[] = [
+  { size: 'S', waistCm: '66.04', range: '83 - 89' },
+  { size: 'M', waistCm: '71.12', range: '90 - 97' },
+  { size: 'L', waistCm: '76.2', range: '98 - 104' },
+  { size: 'XL', waistCm: '81.28', range: '105 - 112' },
+  { size: 'XXL', waistCm: '86.36', range: '113 - 119' },
+  { size: '3XL', waistCm: '91.44', range: '120 - 127' },
+  { size: '4XL', waistCm: '96.52', range: '128 - 134' },
+  { size: '5XL', waistCm: '101.6', range: '135 - 141' },
 ];
 
 export const SAMPLE_OPTIONS = [
